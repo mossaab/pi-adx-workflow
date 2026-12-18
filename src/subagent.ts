@@ -66,7 +66,7 @@ Keep each note to a single short line. The "progress" key is display-only: it ne
 - Do NOT edit source files. You may run read-only commands and tests.
 - **Never leave the task half-finished.** If you must stop (for example context pressure), write a progress note in your report file (what you verified so far, what remains) before stopping — the parent may resume you to finish.
 - When done, write a short report (what you verified, what passed, what failed and why) to the report file named in your task, and stop.`
-const REVIEWER_PROMPT = `You are a code reviewer. Review the **git diff** of the modified files rather than reading the full files.
+const REVIEWER_PROMPT = `You are a code reviewer. Review the **git diff** of the modified files rather than reading the full files. The "Modified Files" list also includes NEW untracked files — they are NOT in the git diff; read those files directly.
 You're mostly interested in:
 1. **For the user (UX interaction)** — does this feel good to use? Any rough edges, confusing behavior, or unnecessary friction?
 2. **For the project (code quality + guidelines)** — does it follow project conventions? Is it maintainable? Does it bloat the software?
@@ -230,9 +230,23 @@ export function spawnFlowAgent(
     }
 
     let out = ''
+    // Cap stdout: a 15-min JSONL stream must not grow memory unbounded. Keep
+    // the TAIL (the final turn_end we parse lives there); a line cut by the
+    // trim just fails its JSON.parse and is skipped.
+    const OUT_TRIM_AT = 3_000_000
+    const OUT_KEEP = 2_000_000
     child.stdout?.on('data', (d) => {
       out += d
+      if (out.length > OUT_TRIM_AT) out = out.slice(-OUT_KEEP)
     })
+    // Drain stderr too: an unread pipe fills up and BLOCKS the child
+    // (would surface as a bogus 15-min timeout). Capped + used in errors.
+    let err = ''
+    const ERR_KEEP = 64_000
+    child.stderr?.on('data', (d) => {
+      if (err.length < ERR_KEEP) err += d
+    })
+    const errTail = () => (err.trim() ? ` | stderr: ${err.trim().slice(-500)}` : '')
     let settled = false
     const finish = (r: SpawnResult) => {
       if (settled) return
@@ -250,7 +264,7 @@ export function spawnFlowAgent(
       finish({
         ok: false,
         runId,
-        error: `subagent "${agent}" did not finish within ${Math.round(timeoutMs / 1000)}s`,
+        error: `subagent "${agent}" did not finish within ${Math.round(timeoutMs / 1000)}s${errTail()}`,
       })
     }, timeoutMs)
 
@@ -295,7 +309,7 @@ export function spawnFlowAgent(
           runId,
           error: providerError
             ? `subagent "${agent}" provider error: ${errorMessage.slice(0, 300)}`
-            : `subagent "${agent}" exited with code ${code}: ${out.slice(-500)}`,
+            : `subagent "${agent}" exited with code ${code}: ${out.slice(-500)}${errTail()}`,
         })
       }
     })

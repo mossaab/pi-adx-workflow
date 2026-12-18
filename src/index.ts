@@ -366,6 +366,13 @@ export default function adxWorkflowExtension(pi: ExtensionAPI): void {
   // configured default one, or an explicit workflow id as the first token.
   const runHandler = async (args: string, c: ExtensionCommandContext) => {
     ctx = c
+    if (executor.isActive()) {
+      c.ui.notify(
+        'adx: a workflow run is already active — /adx-status to inspect it, /adx-cancel to abort it, then /adx-run again',
+        'warning',
+      )
+      return
+    }
     await exitReadOnlyModes((m, l) => c.ui.notify(m, l ?? 'info'))
     // First bare token (no '=') names the workflow; the rest are key=value params.
     const tokens = (args ?? '').trim().split(/\s+/).filter(Boolean)
@@ -492,6 +499,20 @@ export default function adxWorkflowExtension(pi: ExtensionAPI): void {
           return
         }
         const value = toValue(valRaw)
+        // Type guard: booleans only accept true/false, the workflow key its
+        // enum — a stray string would silently win `=== false` checks later.
+        if (
+          key !== 'defaultBuildWorkflow' &&
+          typeof DEFAULT_CONFIG[key as keyof AdxConfig] === 'boolean' &&
+          typeof value !== 'boolean'
+        ) {
+          c.ui.notify(`adx: "${key}" must be true or false (got "${valRaw}")`, 'warning')
+          return
+        }
+        if (key === 'defaultBuildWorkflow' && value !== 'build' && value !== 'build-verify') {
+          c.ui.notify(`adx: "defaultBuildWorkflow" must be "build" or "build-verify" (got "${valRaw}")`, 'warning')
+          return
+        }
         setConfigValue(c.cwd, key as keyof AdxConfig, value, scope)
         config = loadConfig(c.cwd)
         c.ui.notify(

@@ -18,7 +18,7 @@
  */
 
 import { exec } from 'node:child_process'
-import { mkdir, readFile } from 'node:fs/promises'
+import { mkdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { ExtensionAPI, ExtensionContext } from '@earendil-works/pi-coding-agent'
 import type {
@@ -34,6 +34,7 @@ import type {
 import { TERMINAL_DONE, TERMINAL_BLOCKED } from './types.js'
 import {
   loadState,
+  mutateState,
   saveState,
   stateFileFor,
   metaConditionMet,
@@ -88,6 +89,31 @@ export interface ExecutorDeps {
 
 function truncate(text: string, max = 10_000): string {
   return text.length > max ? text.slice(0, max) + '\n…(truncated)' : text
+}
+
+/**
+ * Evaluate one workflow transition condition (pure — exported for tests).
+ * `all_of` is a recursive AND over nested conditions.
+ */
+export function conditionMet(
+  condition: TransitionCondition,
+  outcome: StepOutcome,
+  state: FlowState,
+  params: Record<string, string>,
+): boolean {
+  switch (condition.type) {
+    case 'step_result':
+      return outcome.result === condition.result
+    case 'metadata_all_match':
+    case 'metadata_all_in':
+      return metaConditionMet(state, condition)
+    case 'param':
+      return params[condition.key] === condition.value
+    case 'all_of':
+      return condition.conditions.every((c) => conditionMet(c, outcome, state, params))
+    case 'always':
+      return true
+  }
 }
 
 export class AdxExecutor {
@@ -296,15 +322,20 @@ export class AdxExecutor {
       this.deps.updateWidget?.()
       return
     }
-    // running / waiting: re-enter the current step
+    // running / waiting: re-enter the current step.
+    // Re-entry after a restart is NOT a failed transition either (same as
+    // resume()): without the flag, the persisted seenSteps would make this a
+    // "re-entry" and inject the failure-flavored nudgePrompt instead of a
+    // neutral resume prompt.
+    this.resumeReentry = true
     this.deps.notify(`adx: re-entering step "${execution.currentStep}" of "${execution.workflowName}"`, 'info')
     await this.enterStep(execution.currentStep)
   }
 
   async showStatus(ctx: ExtensionContext): Promise<void> {
     this.bindCtx(ctx)
+    const state = await loadState(ctx.cwd, this.sessionId)
     if (!this.run || !this.workflow) {
-      const state = await loadState(ctx.cwd, this.sessionId)
       if (!state.execution) {
         this.deps.notify('adx: no workflow run (start with /adx-run)', 'info')
         return
@@ -312,8 +343,8 @@ export class AdxExecutor {
       this.run = state.execution
       this.workflow = loadWorkflow(ctx.cwd, state.execution.workflowId)
     }
-    const criteria = (await loadState(ctx.cwd, this.sessionId)).metadata['criteria'] ?? []
-    const findings = (await loadState(ctx.cwd, this.sessionId)).metadata['review_findings'] ?? []
+    const criteria = state.metadata['criteria'] ?? []
+    const findings = state.metadata['review_findings'] ?? []
     const lines = [
       `workflow: ${this.run.workflowName}`,
       `status:   ${this.run.status}`,
@@ -535,6 +566,10 @@ export class AdxExecutor {
         this.sessionId,
       )
     }
+    // The report is per-run: drop a stale one left by a previous run of this
+    // step (same subAgentType → same file) so a child that writes nothing
+    // cannot have the OLD report read back as this run's output.
+    await rm(reportFile, { force: true }).catch(() => undefined)
     const spawnOpts: Omit<import('./subagent.js').SpawnOptions, 'resume'> = {
       ...this.childOpts(),
       ...(step.model ? { model: step.model } : {}),
@@ -659,6 +694,11 @@ export class AdxExecutor {
       ? resolveTemplate(step.nudgePrompt, this.templateContext())
       : `The step transition condition is not met yet (${this.reasonFor(step)}). Keep working on the current step.`
     this.deps.notify('adx: step condition not met — nudging to continue', 'info')
+    // The flow_step_done flag must NOT survive a failed transition: the agent
+    // now continues the SAME step (nudged) — if it stops again without calling
+    // flow_step_done, autoContinue() must still be able to fire. (A successful
+    // transition resets the flag in enterStep; this is the other exit path.)
+    this.stepDoneCalled = false
     // steer: the nudge fires mid-run (right after the flow_step_done tool
     // call); deliver it before the next LLM call so the LLM keeps working on
     // the same step within the current run.
@@ -770,17 +810,7 @@ export class AdxExecutor {
     outcome: StepOutcome,
     state: FlowState,
   ): boolean {
-    switch (condition.type) {
-      case 'step_result':
-        return outcome.result === condition.result
-      case 'metadata_all_match':
-      case 'metadata_all_in':
-        return metaConditionMet(state, condition)
-      case 'param':
-        return this.run?.params?.[condition.key] === condition.value
-      case 'always':
-        return true
-    }
+    return conditionMet(condition, outcome, state, this.run?.params ?? {})
   }
 
   /**
@@ -875,10 +905,16 @@ export class AdxExecutor {
 
   private async persist(): Promise<void> {
     if (!this.run || !this.cwd) return
-    const state = await loadState(this.cwd, this.sessionId)
-    state.execution = this.run
-    this._lastState = state
-    await saveState(this.cwd, state, this.sessionId)
+    const run = this.run
+    let reloaded: FlowState | undefined
+    // mutateState re-reads the file UNDER the cross-process lock, so a flow
+    // child's flow_meta write landing between our read and write can no
+    // longer be lost (a bare loadState + saveState left exactly that window).
+    await mutateState(this.cwd, this.sessionId, (state) => {
+      state.execution = run
+      reloaded = state
+    })
+    if (reloaded) this._lastState = reloaded
   }
 
   private templateContext(): TemplateContext {
@@ -929,6 +965,8 @@ function execInDir(
           code = -1
           reason = `timed out after ${timeoutMs}ms`
         } else if (e.code === 'ENOENT') {
+          // Only reachable when the shell itself cannot be spawned; an
+          // unknown command inside the shell surfaces as numeric exit 127.
           code = -2
           reason = 'command not found (ENOENT)'
         } else if (typeof e.code === 'number') {

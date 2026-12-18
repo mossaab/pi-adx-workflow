@@ -119,6 +119,8 @@ export type TransitionCondition =
   | { type: 'metadata_all_in'; key: string; field: string; values: string[] }
   /** Matches when the run was launched with `<key>=<value>` (e.g. `/adx-run build-verify skip_review=true`) */
   | { type: 'param'; key: string; value: string }
+  /** Composite AND: matches when ALL nested conditions match (checked recursively). */
+  | { type: 'all_of'; conditions: TransitionCondition[] }
   | { type: 'always' }
 
 // ============================================================================
@@ -133,7 +135,7 @@ export const TERMINAL_BLOCKED = '$blocked'
  * - agent: "completed" by default, or the `result` from flow_step_done
  * - sub_agent: "success" by default, or the child's result
  * - shell: "success" | "failure" from exit-code classification
- * - user: the chosen button label ("continue" for the always-transition button)
+ * - user: the chosen button label ("Continue" for the always-transition button)
  */
 export interface StepOutcome {
   result: string

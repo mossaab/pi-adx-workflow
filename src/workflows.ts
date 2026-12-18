@@ -22,46 +22,61 @@ function bundledWorkflowsDir(): string {
   return join(dirname(fileURLToPath(import.meta.url)), '..', 'workflows')
 }
 
+/** Warn once per path — a loadWorkflow happens on every launch/resume. */
+const invalidWarned = new Set<string>()
+
 function readWorkflowFile(path: string): WorkflowDefinition | undefined {
+  let raw: string
   try {
-    const raw = readFileSync(path, 'utf8')
-    const def = JSON.parse(raw) as WorkflowDefinition
-    // Minimum validity: id set + non-empty steps
-    if (!def?.metadata?.id || !Array.isArray(def.steps) || def.steps.length === 0) {
-      return undefined
-    }
-    return def
+    raw = readFileSync(path, 'utf8')
   } catch {
+    if (!invalidWarned.has(path)) {
+      invalidWarned.add(path)
+      console.warn(`adx-workflow: cannot read workflow file "${path}"`)
+    }
     return undefined
   }
+  let def: WorkflowDefinition
+  try {
+    def = JSON.parse(raw) as WorkflowDefinition
+  } catch {
+    if (!invalidWarned.has(path)) {
+      invalidWarned.add(path)
+      console.warn(`adx-workflow: invalid JSON in workflow file "${path}"`)
+    }
+    return undefined
+  }
+  // Minimum validity: id set + non-empty steps
+  if (!def?.metadata?.id || !Array.isArray(def.steps) || def.steps.length === 0) {
+    if (!invalidWarned.has(path)) {
+      invalidWarned.add(path)
+      console.warn(`adx-workflow: invalid workflow (missing metadata.id or steps) in "${path}"`)
+    }
+    return undefined
+  }
+  return def
 }
 
 export function loadWorkflow(cwd: string, workflowId: string): WorkflowDefinition | undefined {
   const candidates: string[] = []
 
-  // 1. project
-  const projectDir = join(cwd, '.pi', 'adx-workflows')
-  if (existsSync(projectDir)) {
-    for (const f of readdirSync(projectDir)) {
-      if (f.endsWith('.workflow.json')) candidates.push(join(projectDir, f))
+  // readdir order is filesystem-dependent — sort so the precedence within a
+  // directory (later files win by metadata.id) stays deterministic.
+  const listWorkflows = (dir: string): void => {
+    if (!existsSync(dir)) return
+    for (const f of readdirSync(dir).sort()) {
+      if (f.endsWith('.workflow.json')) candidates.push(join(dir, f))
     }
   }
+
+  // 1. project
+  listWorkflows(join(cwd, '.pi', 'adx-workflows'))
 
   // 2. user
-  const userDir = join(homedir(), '.pi', 'agent', 'workflows')
-  if (existsSync(userDir)) {
-    for (const f of readdirSync(userDir)) {
-      if (f.endsWith('.workflow.json')) candidates.push(join(userDir, f))
-    }
-  }
+  listWorkflows(join(homedir(), '.pi', 'agent', 'workflows'))
 
   // 3. bundled (lowest precedence)
-  const bundled = bundledWorkflowsDir()
-  if (existsSync(bundled)) {
-    for (const f of readdirSync(bundled)) {
-      if (f.endsWith('.workflow.json')) candidates.push(join(bundled, f))
-    }
-  }
+  listWorkflows(bundledWorkflowsDir())
 
   // Later entries (higher precedence) override earlier ones by metadata.id
   let found: WorkflowDefinition | undefined

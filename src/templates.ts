@@ -60,19 +60,36 @@ export function formatCriteriaList(
     .join('\n')
 }
 
-/** List of files modified in the working tree (git diff, staged + unstaged). */
+/**
+ * Files modified in the working tree: tracked changes vs HEAD **plus new
+ * untracked files** (a build typically creates files that `git diff HEAD`
+ * never lists — the verifier/reviewer must see them too). On a repo without
+ * commits (no HEAD yet) the tracked part falls back to the index.
+ */
 export function getModifiedFiles(workdir: string): string {
-  try {
-    const out = execFileSync('git', ['diff', '--name-only', 'HEAD'], {
-      cwd: workdir,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    })
-      .trim()
-    return out || '(no modifications)'
-  } catch {
-    return '(not a git repository)'
+  const git = (args: string[]): string | undefined => {
+    try {
+      return execFileSync('git', args, {
+        cwd: workdir,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim()
+    } catch {
+      return undefined
+    }
   }
+  const inRepo = git(['rev-parse', '--is-inside-work-tree']) !== undefined
+  if (!inRepo) return '(not a git repository)'
+  const tracked = git(['diff', '--name-only', 'HEAD']) ?? git(['diff', '--cached', '--name-only']) ?? ''
+  const untracked = git(['ls-files', '--others', '--exclude-standard']) ?? ''
+  const files = [
+    ...new Set(
+      [...tracked.split('\n'), ...untracked.split('\n')]
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ),
+  ].sort()
+  return files.length > 0 ? files.join('\n') : '(no modifications)'
 }
 
 // ============================================================================
@@ -175,10 +192,22 @@ export function projectHash(workdir: string): string | undefined {
     for (const f of files) {
       if (count >= MAX_PROJECT_FILES) break
       const rel = f.slice(workdir.length + 1)
-      if (statSync(f).size > MAX_FILE_BYTES) continue
+      let st
+      try {
+        st = statSync(f)
+      } catch {
+        continue
+      }
       h.update(rel)
       h.update('\0')
-      h.update(readFileSync(f))
+      if (st.size > MAX_FILE_BYTES) {
+        // Fingerprint oversized files by path+size+mtime instead of dropping
+        // them: a change there MUST change the hash, otherwise the verifier
+        // re-run short-circuit could skip genuinely modified code.
+        h.update(`\0<oversized:${st.size}:${Math.round(st.mtimeMs)}>\0`)
+      } else {
+        h.update(readFileSync(f))
+      }
       count += 1
     }
     value = h.digest('hex')
@@ -191,16 +220,18 @@ export function projectHash(workdir: string): string | undefined {
 
 export function resolveTemplate(template: string, ctx: TemplateContext): string {
   let result = template
-  // Resolve built-in variables first
+  // Resolve built-in variables first.
+  // NOTE: function replacements — a plain string would interpret `$&`, `$'`,
+  // `` $` `` … patterns inside the value (criteria text, params, step output).
   for (const name of BUILT_IN_NAMES) {
     const value = String(ctx[name])
-    result = result.replace(new RegExp(`\\{\\{${name}\\}\\}`, 'g'), value)
+    result = result.replace(new RegExp(`\\{\\{${name}\\}\\}`, 'g'), () => value)
   }
   // Flat dotted keys: {{stepOutput.<key>}}
   result = result.replace(/\{\{stepOutput\.([\w.-]+)\}\}/g, (_, key) => ctx.stepOutput[key] ?? '')
   // Resolve user-supplied params (lower priority — can't override built-ins)
   for (const [key, value] of Object.entries(ctx.params)) {
-    result = result.replaceAll(`{{${key}}}`, value)
+    result = result.replaceAll(`{{${key}}}`, () => value)
   }
   return result
 }

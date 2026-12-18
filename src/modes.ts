@@ -221,7 +221,7 @@ You MUST NOT make any edits, implementations, commits, config changes, or other 
 - After the final criteria are in the store and the complete recap is presented, call flow_plan_done — it hands off to the build phase (in interactive mode the user picks the pipeline/workspace; in auto mode the pipeline starts automatically). Do not stop before calling it.
 - Never ask "Shall I switch to build?" — the hand-off is driven by flow_plan_done (interactive picker) or by the user (/adx-run), not by your question. (Asking the user to approve the points themselves, above, is expected.)
 - Do not call flow_step_done in plan mode; it is only used inside a running workflow step.
-- If you must stop mid-step (for example context pressure), first record where you stopped and the exact next action with flow_meta (action "add", key "resume", description "..."), then stop. You will be auto-continued with that note.
+- If you must stop mid-step (for example context pressure), first record where you stopped and the exact next action with flow_meta (action "add", key "resume", description "..."), then stop. Plan mode has NO auto-continue: the user continues the plan with a new message (the note tells you exactly where you left off).
 `
 
 export const AUTO_PLANNER_PROMPT_SECTION = `
@@ -263,7 +263,7 @@ You may only inspect, analyze, ask clarifying questions, research, and draft a s
 - When the spec is complete, call spec_write EXACTLY ONCE with the full markdown (use the tool's default path unless the user asked for a specific one). Do not call it again.
 - This is a spec/brainstorm/research session, NOT a plan-to-build: do NOT hand off to a build, do NOT run verification, do NOT run a code review. After spec_write succeeds the session is in normal build mode — stop there.
 - Do not call flow_step_done or flow_plan_done in spec mode; they belong to the plan/build workflows.
-- If you must stop mid-step (for example context pressure), first record where you stopped and the exact next action with flow_meta (action "add", key "resume", description "..."), then stop. You will be auto-continued with that note.
+- If you must stop mid-step (for example context pressure), first record where you stopped and the exact next action with flow_meta (action "add", key "resume", description "..."), then stop. Spec mode has NO auto-continue: the user continues the spec with a new message (the note tells you exactly where you left off).
 `
 
 export const BUILDER_PROMPT_SECTION = `
