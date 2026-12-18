@@ -52,6 +52,7 @@ import {
 } from './templates.js'
 import { loadWorkflow, parseLaunchParams } from './workflows.js'
 import { spawnFlowAgent, resumeFlowAgent, type SpawnResult, type SpawnOptions } from './subagent.js'
+import { resolveChildModel, subAgentRole, type SessionModelSwitch } from './models.js'
 import { refreshFlowWidget, setSubAgentActivity } from './widgets.js'
 import type { StepDoneInfo } from './tools.js'
 
@@ -72,6 +73,10 @@ export interface ExecutorDeps {
   updateWidget?: () => void
   /** When it returns false, TUI widgets (flow widget, sub-agent activity) are suppressed (config `showWidget`). */
   widgetEnabled?: () => boolean
+  /** Config `models` map (per-role model overrides) — live view, refreshed on every read. */
+  models?: () => Record<string, string> | undefined
+  /** Live session-model switching for the in-session roles (plan/build). */
+  sessionModels?: SessionModelSwitch
   /** Injectable spawner (e2e). Default: in-house `pi -p` child process. */
   spawn?: (
     agent: string,
@@ -204,6 +209,9 @@ export class AdxExecutor {
     this.lastCtx = undefined
     this.projectStatsCache = undefined
     this._lastState = undefined
+    // A model switched by a role (plan/build) would otherwise leak into the
+    // new session: best-effort restore (no-op when nothing was switched).
+    void this.deps.sessionModels?.restore()
     this.deps.updateWidget?.()
   }
 
@@ -296,6 +304,7 @@ export class AdxExecutor {
     await saveState(ctx.cwd, state, this.sessionId)
     this.deps.updateWidget?.()
     this.deps.notify(`adx: cancelled run "${name}"`, 'info')
+    await this.deps.sessionModels?.restore()
   }
 
   /** Restore a persisted run after pi restarts (called from session_start). */
@@ -406,6 +415,12 @@ export class AdxExecutor {
         await this.runSubAgentStep(step, isReentry)
         break
       case 'agent':
+        // Per-role model: builder steps run the config's "build" model in the
+        // session (live switch; restored by finish()/block()/cancel()). No-op
+        // when unset or when the session is already on it.
+        if (step.agentId === 'builder') {
+          await this.deps.sessionModels?.apply('build', this.deps.models?.()?.['build'])
+        }
         this.runAgentStep(step, isReentry)
         break
     }
@@ -570,9 +585,12 @@ export class AdxExecutor {
     // step (same subAgentType → same file) so a child that writes nothing
     // cannot have the OLD report read back as this run's output.
     await rm(reportFile, { force: true }).catch(() => undefined)
+    // Child model: workflow step `"model"` > config models[role] >
+    // config models.flow > (ADX_FLOW_MODEL / default, resolved in subagent.ts).
+    const childModel = resolveChildModel(step.model, subAgentRole(step.subAgentType), this.deps.models?.())
     const spawnOpts: Omit<import('./subagent.js').SpawnOptions, 'resume'> = {
       ...this.childOpts(),
-      ...(step.model ? { model: step.model } : {}),
+      ...(childModel ? { model: childModel } : {}),
     }
     let result = await this.spawn(step.subAgentType, task, spawnOpts)
 
@@ -892,6 +910,8 @@ export class AdxExecutor {
         'warning',
       )
     }
+    // The run is over: hand the session model back (no-op unless a role switched it).
+    await this.deps.sessionModels?.restore()
   }
 
   private async block(reason: string): Promise<void> {
@@ -901,6 +921,7 @@ export class AdxExecutor {
     await this.persist()
     this.deps.updateWidget?.()
     this.deps.notify(`adx: blocked — ${reason} (use /adx-resume to continue)`, 'warning')
+    await this.deps.sessionModels?.restore()
   }
 
   private async persist(): Promise<void> {

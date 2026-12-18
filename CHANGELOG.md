@@ -4,6 +4,43 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-18
+
+Per-role model selection and a native config editor: `/adx-config` opens
+pi's own settings-list UX (in-place toggles, searchable model pickers), and
+each pipeline role (plan/build/verify/review/flow) can pin its own model.
+
+### Added
+
+- **Per-role model selection** (`models` config key): `plan` (plan/spec mode)
+  and `build` (builder steps: build/finalize/summarize/…) switch the session
+  model **live** at mode/step entry and restore the previous model when the
+  mode or run ends — picking a model yourself during the run wins and cancels
+  the restore. `verify`/`review`/`flow` select the `pi -p` children's model
+  (precedence: workflow step `"model"` > `models.<role>` > `models.flow` >
+  `ADX_FLOW_MODEL` > user default). Managed via `/adx-config` (model rows
+  open a searchable picker with the registry's models),
+  `/adx-config set models.<role>=<provider/model>` (empty value clears), the
+  raw-JSON editor, and shown by `/adx-config show` with their origin.
+- `@earendil-works/pi-tui` added as a peer dependency (provided by pi —
+  powers the native settings list in `/adx-config`).
+
+### Changed
+
+- **`/adx-config` UX**: the command now **opens the config editor directly**
+  (the formatted effective view moved to `/adx-config show`, replacing the old
+  raw-JSON dump — aligned key/value rows with a hint and the value origin
+  (`default` / `user` / `project`) per key, plus both config file paths with
+  `(absent)` markers).
+- The edit menu is now pi's **native settings list** (`SettingsList`, same UX
+  as `/settings`): the cursor stays on the row, Enter/Space flips the value in
+  place (no more full-menu re-render per change), model rows open a searchable
+  picker that lands back on the row, and the exit notification lists exactly
+  what changed. Raw-JSON editing round-trips through the text editor and
+  reopens the menu. (Non-TUI sessions keep the previous select-based menu.)
+- `edit` on a non-interactive session (no dialog UI) now explains to use
+  `show`/`set` instead of silently cancelling.
+
 ## [1.3.0] - 2026-12-18
 
 Bug fixes and improvements, focused on the never-stop machinery, the

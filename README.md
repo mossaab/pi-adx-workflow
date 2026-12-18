@@ -117,7 +117,7 @@ re-create the symlink.
 /adx-status                  show current workflow state
 /adx-resume                  resume a blocked/waiting workflow
 /adx-cancel                  cancel the current run
-/adx-config                  show the effective config ("edit" menu / "set key=value")
+/adx-config                  open the config editor ("show" prints it / "set key=value")
 Ctrl+Alt+A                   toggle plan/spec mode (spec mode exits; plan mode toggles)
 ```
 
@@ -215,16 +215,23 @@ All keys optional, unknown keys ignored, malformed file = defaults.
 You can also manage it from inside pi:
 
 ```
-/adx-config                          show the effective config + file paths
-/adx-config edit                     interactive menu: pick the file (user/project),
-                                     then pick a setting row to TOGGLE it (booleans flip,
-                                     defaultBuildWorkflow cycles) — repeat, "Done" exits
+/adx-config                          open the config editor (pi's native settings
+                                     list: cursor stays on the row, Enter/Space
+                                     flips booleans / cycles enums in place, model
+                                     rows open a searchable picker, raw-JSON row,
+                                     Esc exits — every change is written at once;
+                                     it first asks which file: user or project)
+/adx-config show                     print the effective config: value + origin
+                                     (project/user/default) + hint per key, file paths
 /adx-config set defaultPlanMode=true one-shot update (user file)
 /adx-config set showWidget=false project   # write to the project file
+/adx-config set models.verify=litellm/qwen3.8-27b   # per-role model
+/adx-config set models.verify=             # clear it again
 ```
 
 `showWidget`, `skipReview` and `defaultBuildWorkflow` apply immediately;
-`defaultPlanMode` / `autoMode` apply from the next session.
+`defaultPlanMode` / `autoMode` apply from the next session; `models` apply on
+next use (each switch is announced in the TUI).
 
 ```json
 {
@@ -232,7 +239,14 @@ You can also manage it from inside pi:
   "showWidget": true,
   "autoMode": false,
   "skipReview": false,
-  "defaultBuildWorkflow": "build"
+  "defaultBuildWorkflow": "build",
+  "models": {
+    "plan": "anthropic/claude-opus-4-5",
+    "build": "anthropic/claude-opus-4-5",
+    "verify": "litellm/qwen3.8-27b",
+    "review": "litellm/qwen3.8-27b",
+    "flow": "litellm/qwen3.8-27b"
+  }
 }
 ```
 
@@ -243,6 +257,7 @@ You can also manage it from inside pi:
 | `autoMode` | `false` | Persistent `--adx-auto`: unattended plan → build → verify → recap (the CLI flag still wins when passed) |
 | `skipReview` | `false` | Default `skip_review=true` for the build-verify pipeline (picker + `/adx-run build-verify`); an explicit `skip_review=` in the command args wins |
 | `defaultBuildWorkflow` | `"build"` | Which workflow `/adx-run` launches: `"build"` (simple) or `"build-verify"` (full) |
+| `models` | `{}` | Per-role model (`"provider/model-id"`): `plan` (plan/spec mode) and `build` (builder steps) **switch the session model live** and restore it when the mode/run ends — your own model pick during the run always wins; `verify`/`review`/`flow` select the `pi -p` children's model (see [Sub-agents](#sub-agents)) |
 
 ## Never-stop (auto-continue)
 
@@ -307,11 +322,14 @@ pi -p --mode json --extension <adx-workflow> --no-extensions --no-mcp --no-skill
   provider hangs are recovered by the never-stop resume (persisted session).
 - **Result contract**: the child updates `flow_meta` (criteria /
   review_findings) and writes a report to `.pi/adx-flow/reports/<agent>.md`.
-- **Model**: children use the user's default model; set `ADX_FLOW_MODEL`
-  (e.g. `litellm/qwen3.8-27b`) to pin a cheaper model for flow children, or a
-  per-step `"model"` field on any `sub_agent` step in a workflow file
-  (takes precedence over `ADX_FLOW_MODEL`) — e.g. a fast model for
-  verify/review on small projects.
+- **Model**: children use the user's default model; pin one per child with the
+  config `models` key (`verify` / `review` roles, plus the `flow` fallback for
+  every child), with `ADX_FLOW_MODEL` (e.g. `litellm/qwen3.8-27b`) as the
+  env-level fallback, or a per-step `"model"` field on any `sub_agent` step in
+  a workflow file — precedence: step `"model"` > `models.<role>` >
+  `models.flow` > `ADX_FLOW_MODEL` > user default. E.g. a fast model for
+  verify/review on small projects; plan/build roles are listed in
+  [Configuration](#configuration) (they switch the session model live).
 - **Env overrides**: `ADX_PI_BIN` (pi CLI path), `ADX_EXTENSION_PATH`
   (extension entry for the child).
 
@@ -467,9 +485,10 @@ Contributions are welcome — fork, branch, and open a pull request.
 
 - **`pi` CLI not found** — point the extension at it: `export ADX_PI_BIN=/path/to/pi`
   (or install pi-coding-agent so `~/.pi/agent/bin/pi` exists).
-- **Flow children using a model you don't want** — pin one:
-  `export ADX_FLOW_MODEL=<provider/model>`.
-- **Config not taking effect** — run `/adx-config` to see the effective
+- **Flow children using a model you don't want** — pin one per role:
+  `/adx-config set models.verify=<provider/model>` (or export
+  `ADX_FLOW_MODEL=<provider/model>` for all of them at once).
+- **Config not taking effect** — run `/adx-config show` to see the effective
   config and which files were read. Note: `defaultPlanMode` / `autoMode`
   apply from the *next* session; the rest apply immediately.
 - **"Agent is already processing"** — structurally impossible here: flow
