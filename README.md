@@ -1,5 +1,7 @@
 # pi-adx-workflow
 
+![adx-workflow: plan → build → verify → review, gated by acceptance criteria](docs/banner-a.png)
+
 [![npm](https://img.shields.io/npm/v/pi-adx-workflow)](https://www.npmjs.com/package/pi-adx-workflow)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 [![pi-coding-agent](https://img.shields.io/badge/pi-coding-agent-%E2%89%A51.5-blueviolet.svg)](https://github.com/earendil-works/pi)
