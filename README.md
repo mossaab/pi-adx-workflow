@@ -4,7 +4,7 @@
 
 [![npm](https://img.shields.io/npm/v/pi-adx-workflow)](https://www.npmjs.com/package/pi-adx-workflow)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
-[![pi-coding-agent](https://img.shields.io/badge/pi-coding-agent-%E2%89%A51.5-blueviolet.svg)](https://github.com/earendil-works/pi)
+[![pi-coding-agent](https://img.shields.io/badge/pi--coding--agent-%E2%89%A51.5-blueviolet.svg)](https://github.com/earendil-works/pi)
 
 **plan → build/verify → review → summarize** workflow for
 [pi-coding-agent](https://github.com/earendil-works/pi), built as a pi extension with
