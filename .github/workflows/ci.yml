@@ -34,5 +34,8 @@ jobs:
       - name: E2E executor test
         run: npm run e2e
 
+      - name: Transition-gates test
+        run: npm run test:gates
+
       - name: E2E state-lock test
         run: npm run e2e:lock

@@ -377,8 +377,9 @@ kept in place for follow-up work.
   code), `user` (pause; buttons derived from `step_result` transitions + a
   `Continue` for the `always` transition).
 - **Transitions**: ordered, first match wins. Conditions: `step_result`,
-  `metadata_all_match`, `metadata_all_in` (empty list ⇒ true), `always`.
-  `goto` targets a step id, `$done`, or `$blocked`.
+  `metadata_all_match`, `metadata_all_in` (empty list ⇒ true), `param`
+  (launch parameter `<key>=<value>`), `all_of` (recursive AND over nested
+  conditions), `always`. `goto` targets a step id, `$done`, or `$blocked`.
 - **Templates**: `{{workdir}}`, `{{reason}}`, `{{criteriaCount}}`,
   `{{pendingCount}}`, `{{criteriaList}}`, `{{modifiedFiles}}`,
   `{{stepOutput.<key>}}` (incl. `content`, `stdout`, `stderr`, `exitCode`),
@@ -412,6 +413,8 @@ npm run setup-dev      # link host-provided packages (typebox, @earendil-works/*
 
 npm run smoke          # jiti-load the extension with a fake ExtensionAPI
 npm run e2e            # drive the full build-verify pipeline with fake pi + fake sub-agents
+npm run test:gates     # transition-condition engine + workflow gate-order tests
+npm run e2e:lock       # cross-process state-lock test
 npm run typecheck      # tsc --noEmit (strict)
 ```
 
@@ -434,8 +437,9 @@ directly, no build step.
 
 - **CI** (`.github/workflows/ci.yml`): on every push to `main` and on pull
   requests, GitHub Actions runs `npm ci` → `typecheck` → `smoke` → `e2e` →
-  `e2e:lock` on Node 22. The test scripts' jiti lookup is pointed at the
-  devDependency copy via `ADX_FLOW_JITI` (runners have no pi install).
+  `test:gates` → `e2e:lock` on Node 22. The test scripts' jiti lookup is
+  pointed at the devDependency copy via `ADX_FLOW_JITI` (runners have no pi
+  install).
 - **Publish** (`.github/workflows/npm-publish.yml`): publishing a
   [GitHub release](https://github.com/mossaab/pi-adx-workflow/releases)
   (or the manual `workflow_dispatch`) runs the typecheck + smoke checks, then
@@ -499,7 +503,9 @@ scripts/
 ├── find-jiti.mjs     # locate jiti in your pi install (used by the dev scripts)
 ├── setup-dev.mjs     # npm run setup-dev (link host-provided packages)
 ├── smoke-load.mjs    # npm run smoke
-└── e2e-executor.mjs  # npm run e2e
+├── test-transition-gates.mjs  # npm run test:gates
+├── e2e-executor.mjs  # npm run e2e
+└── e2e-lock.mjs      # npm run e2e:lock
 ```
 
 ## License

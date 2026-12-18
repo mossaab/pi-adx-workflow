@@ -1,6 +1,6 @@
 {
   "name": "pi-adx-workflow",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Declarative plan → build → verify → review workflow for pi-coding-agent, with in-house isolated sub-agents and never-stop auto-continue.",
   "type": "module",
   "license": "MIT",
@@ -36,6 +36,7 @@
     "smoke": "node scripts/smoke-load.mjs",
     "e2e": "node scripts/e2e-executor.mjs",
     "e2e:lock": "node scripts/e2e-lock.mjs",
+    "test:gates": "node scripts/test-transition-gates.mjs",
     "typecheck": "tsc --noEmit"
   },
   "pi": {
