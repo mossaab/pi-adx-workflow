@@ -6,8 +6,9 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [1.3.0] - 2026-12-18
 
-Audit release: correctness fixes for the never-stop machinery, the auto-mode
-verify gate, and the sub-agent/state hardening of several known races.
+Bug fixes and improvements, focused on the never-stop machinery, the
+auto-mode verify gate, and the reliability of sub-agents and the workflow
+state.
 
 ### Added
 
