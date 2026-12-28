@@ -40,7 +40,8 @@
     "test:gates": "node scripts/test-transition-gates.mjs",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "test:flow-ui": "node scripts/test-flow-ui.mjs"
   },
   "pi": {
     "extensions": [

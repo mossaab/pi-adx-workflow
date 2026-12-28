@@ -15,8 +15,20 @@ this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
   review. No runtime impact — the extension stays zero-dependency (prettier
   is a devDependency and is not in `files`).
 
+- **`scripts/fake-pi.mjs`** — shared fakes (a recording `ExtensionAPI` and a
+  scriptable `ExtensionContext`: notify/select/editor/custom) used by the test
+  scripts, plus `npm run test:flow-ui` covering the read-only mode controller
+  (tool swap/restore, persisted flags, plan↔spec exclusivity, planning-model
+  hand-back) and the `/adx-config` editor (scope picker, write, change summary,
+  `set` validation, `show` output).
+
 ### Changed
 
+- **`src/index.ts` is now a composition root** (~1090 → ~415 lines): the
+  `/adx-*` handlers moved to `commands.ts`, the plan/spec read-only modes to
+  `mode-controller.ts`, and the `/adx-config` editor to `config-command.ts`.
+  No behavior change — the entry point keeps the per-session state and wires
+  the executor, the mode controller and the session-model switch.
 - Pure formatting pass across `src/`, `scripts/`, `workflows/` and the docs
   (no behavior change; the smoke/e2e/gates/lock suites pass unchanged).
 

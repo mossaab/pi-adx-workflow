@@ -40,5 +40,8 @@ jobs:
       - name: Transition-gates test
         run: npm run test:gates
 
+      - name: Flow-UI test
+        run: npm run test:flow-ui
+
       - name: E2E state-lock test
         run: npm run e2e:lock

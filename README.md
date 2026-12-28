@@ -435,6 +435,7 @@ npm run setup-dev      # link host-provided packages (typebox, @earendil-works/*
 npm run smoke          # jiti-load the extension with a fake ExtensionAPI
 npm run e2e            # drive the full build-verify pipeline with fake pi + fake sub-agents
 npm run test:gates     # transition-condition engine + workflow gate-order tests
+npm run test:flow-ui   # mode controller + /adx-config against fake pi + fake ctx
 npm run e2e:lock       # cross-process state-lock test
 npm run typecheck      # tsc --noEmit (strict)
 npm run format         # prettier --write .   (format:check to verify only)
@@ -459,7 +460,7 @@ directly, no build step.
 
 - **CI** (`.github/workflows/ci.yml`): on every push to `main` and on pull
   requests, GitHub Actions runs `npm ci` → `typecheck` → `format:check` →
-  `smoke` → `e2e` → `test:gates` → `e2e:lock` on Node 22. The test scripts' jiti lookup is
+  `smoke` → `e2e` → `test:gates` → `test:flow-ui` → `e2e:lock` on Node 22. The test scripts' jiti lookup is
   pointed at the devDependency copy via `ADX_FLOW_JITI` (runners have no pi
   install).
 - **Publish** (`.github/workflows/npm-publish.yml`): publishing a
@@ -507,7 +508,10 @@ Contributions are welcome — fork, branch, and open a pull request.
 
 ```
 src/
-├── index.ts          # entry: tools, commands, events, wiring
+├── index.ts          # entry: composition root — wires tools, commands, events
+├── commands.ts       # /adx-* command handlers
+├── mode-controller.ts# plan/spec read-only modes: tool swap, badge, persisted flags
+├── config-command.ts # /adx-config (native settings editor / show / set)
 ├── types.ts          # workflow schema types
 ├── store.ts          # flow_meta store + execution state (file-backed)
 ├── templates.ts      # template variable resolution
@@ -516,6 +520,10 @@ src/
 ├── executor.ts       # the workflow state machine
 ├── tools.ts          # flow_meta + flow_step_done tool definitions
 ├── widgets.ts        # TUI widget (criteria checklist, step, findings)
+├── ask-user.ts       # structured question tool (plan-mode clarification)
+├── config.ts         # user/project config layers + validation
+├── models.ts         # per-role model selection (config `models`)
+├── spec.ts           # spec-mode document composition + writing
 └── workflows.ts      # workflow loading (project > user > bundled)
 workflows/
 ├── build.workflow.json
@@ -525,8 +533,10 @@ workflows/
 scripts/
 ├── find-jiti.mjs     # locate jiti in your pi install (used by the dev scripts)
 ├── setup-dev.mjs     # npm run setup-dev (link host-provided packages)
+├── fake-pi.mjs       # shared fakes: recording ExtensionAPI + scriptable ctx
 ├── smoke-load.mjs    # npm run smoke
 ├── test-transition-gates.mjs  # npm run test:gates
+├── test-flow-ui.mjs  # npm run test:flow-ui (mode controller + /adx-config)
 ├── e2e-executor.mjs  # npm run e2e
 └── e2e-lock.mjs      # npm run e2e:lock
 ```
