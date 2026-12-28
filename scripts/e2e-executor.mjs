@@ -91,13 +91,18 @@ function applyVerifierEffect() {
       if (c.description === 'Unsat') c.status = 'failed'
       else if (verifyCount === 1 && c.id === '2') c.status = 'failed'
       else c.status = 'passed'
-      if (c.status === 'failed' && c.description !== 'Unsat') c.description += ' (missing edge case X)'
+      if (c.status === 'failed' && c.description !== 'Unsat')
+        c.description += ' (missing edge case X)'
     }
   }
   // The real verifier logs display-only progress notes as it works.
   verifierWroteProgress = true
   state.metadata['progress'] = [
-    { id: '1', description: `Verifying 1: … (pass ${verifyCount})`, status: 'pending' },
+    {
+      id: '1',
+      description: `Verifying 1: … (pass ${verifyCount})`,
+      status: 'pending',
+    },
     { id: '2', description: '1 passed: ok', status: 'pending' },
   ]
   writeFileSync(statePath, JSON.stringify(state, null, 2))
@@ -157,7 +162,11 @@ const fakeSpawn = async (agent, task, opts) => {
     // Child "stopped" before finishing (e.g. context pressure):
     // failure with a run id so the executor can resume it.
     firstVerifyFailed = true
-    return { ok: false, runId: 'run-1', error: 'child stopped (context pressure)' }
+    return {
+      ok: false,
+      runId: 'run-1',
+      error: 'child stopped (context pressure)',
+    }
   }
   if (agent === 'adx-verifier') applyVerifierEffect()
   if (agent === 'adx-code-reviewer') applyReviewerEffect()
@@ -227,7 +236,9 @@ await fm({ action: 'update', key: 'criteria', id: '2', status: 'completed' })
 await executor.onStepDone({})
 check(
   'verifier failed a criterion → nudged back to build',
-  userMessages.some((m) => m.includes('1 criteria not yet passed') && m.includes('Verification pass 1')),
+  userMessages.some(
+    (m) => m.includes('1 criteria not yet passed') && m.includes('Verification pass 1'),
+  ),
 )
 check(
   'stopped sub-agent was resumed (never-stop)',
@@ -243,7 +254,8 @@ check(
 )
 check(
   'verify→build re-entry (nudgePrompt) sent with deliverAs: followUp (busy-safe)',
-  userMessageOpts[userMessages.findIndex((m) => m.includes('1 criteria not yet passed'))]?.deliverAs === 'followUp',
+  userMessageOpts[userMessages.findIndex((m) => m.includes('1 criteria not yet passed'))]
+    ?.deliverAs === 'followUp',
 )
 
 // LLM fixes, marks completed again
@@ -271,14 +283,15 @@ await executor.onStepDone({})
 const commitPicker = selects.find((s) => s.title.includes('Commit changes?'))
 check(
   'commit picker offered "Commit & push" / "Leave uncommitted"',
-  commitPicker?.options?.[0] === 'Commit & push' && commitPicker?.options?.[1] === 'Leave uncommitted',
+  commitPicker?.options?.[0] === 'Commit & push' &&
+    commitPicker?.options?.[1] === 'Leave uncommitted',
 )
 check(
   'commit_push prompt injected (worktree: push adx/<slug> only, merge stays manual)',
   userMessages.some(
     (m) =>
       m.includes('git push -u origin adx/') &&
-        m.includes('Do NOT merge the branch into the base branch'),
+      m.includes('Do NOT merge the branch into the base branch'),
   ),
 )
 
@@ -286,7 +299,10 @@ check(
 await executor.onStepDone({ result: 'pushed' })
 
 // Summarize agent step injected
-check('summarize prompt injected', userMessages.some((m) => m.includes('What to test')))
+check(
+  'summarize prompt injected',
+  userMessages.some((m) => m.includes('What to test')),
+)
 check(
   'summarize prompt carries the commit-state section',
   userMessages.some((m) => m.includes('Commit state')),
@@ -297,7 +313,8 @@ check('verifier wrote display-only progress notes', verifierWroteProgress)
 check('progress feed reset before code_review step', progressResetBeforeReview)
 // Cap: the display-only progress feed prunes oldest entries beyond 20.
 {
-  for (let i = 0; i < 25; i++) await fm({ action: 'add', key: 'progress', description: `cap-test ${i}` })
+  for (let i = 0; i < 25; i++)
+    await fm({ action: 'add', key: 'progress', description: `cap-test ${i}` })
   const prog = readState().metadata['progress'] ?? []
   check(
     'progress feed capped at 20 (oldest pruned)',
@@ -330,10 +347,20 @@ fakePi.sendUserMessage = origSend
 // flow_step_done → the executor produces a continuation message that carries
 // the resume note + criteria status; with continue:true (agent_before_settle)
 // pi runs the next provider request automatically.
-await fm({ action: 'add', key: 'resume', description: 'Stopped after editing index.js; next: add the edge-case test' })
+await fm({
+  action: 'add',
+  key: 'resume',
+  description: 'Stopped after editing index.js; next: add the edge-case test',
+})
 const cont = await executor.autoContinue()
-check('auto-continue returns a continuation message', cont?.message?.includes('Continue the current adx workflow step'))
-check('auto-continue includes the resume note', cont?.message?.includes('Stopped after editing index.js'))
+check(
+  'auto-continue returns a continuation message',
+  cont?.message?.includes('Continue the current adx workflow step'),
+)
+check(
+  'auto-continue includes the resume note',
+  cont?.message?.includes('Stopped after editing index.js'),
+)
 check('auto-continue includes criteria status', cont?.message?.includes('[NOT COMPLETED]'))
 
 // Cap: after 8 consecutive auto-continues the run blocks (safety)
@@ -393,7 +420,12 @@ writeFileSync(
           nudgePrompt: 'Still not done: {{reason}}. Keep going.',
           transitions: [
             {
-              when: { type: 'metadata_all_in', key: 'criteria', field: 'status', values: ['passed'] },
+              when: {
+                type: 'metadata_all_in',
+                key: 'criteria',
+                field: 'status',
+                values: ['passed'],
+              },
               goto: '$done',
             },
           ],
@@ -414,8 +446,7 @@ check(
 await executor.onStepDone({}) // criteria not all "passed" → no transition matches
 check(
   'unmet transition nudges in place with deliverAs: steer',
-  userMessages.at(-1)?.includes('Still not done') &&
-    userMessageOpts.at(-1)?.deliverAs === 'steer',
+  userMessages.at(-1)?.includes('Still not done') && userMessageOpts.at(-1)?.deliverAs === 'steer',
 )
 check(
   'steered nudge keeps the run on the same step',
@@ -434,14 +465,16 @@ check(
         { action: 'add', key: 'todos', description: `parallel item ${i}` },
         undefined,
         undefined,
-        { cwd: scratchRepo, sessionManager: { getSessionId: () => 'e2e-session' } },
+        {
+          cwd: scratchRepo,
+          sessionManager: { getSessionId: () => 'e2e-session' },
+        },
       ),
     ),
   )
   check(
     'parallel flow_meta adds keep every item (no lost updates)',
-    parallelAdds.every((r) => !r.isError) &&
-      (readState().metadata['todos'] ?? []).length === 12,
+    parallelAdds.every((r) => !r.isError) && (readState().metadata['todos'] ?? []).length === 12,
   )
   const batchRes = await fm({
     action: 'update_batch',
@@ -467,8 +500,7 @@ check(
   })
   check(
     'add_batch adds all items in one atomic call',
-    addBatchRes.includes('2 items') &&
-      (readState().metadata['todos'] ?? []).length === 14,
+    addBatchRes.includes('2 items') && (readState().metadata['todos'] ?? []).length === 14,
   )
 }
 
@@ -500,7 +532,12 @@ check(
             prompt: 'Verify it.',
             transitions: [
               {
-                when: { type: 'metadata_all_match', key: 'criteria', field: 'status', value: 'passed' },
+                when: {
+                  type: 'metadata_all_match',
+                  key: 'criteria',
+                  field: 'status',
+                  value: 'passed',
+                },
                 goto: '$done',
               },
               { when: { type: 'always' }, goto: 'b' },
@@ -677,7 +714,12 @@ check(
     GIT_COMMITTER_NAME: 'e2e',
     GIT_COMMITTER_EMAIL: 'e2e@e2e.test',
   }
-  const git3 = (args) => execSync(`git ${args}`, { cwd: repo3, encoding: 'utf8', env: gitEnv3 }).trim()
+  const git3 = (args) =>
+    execSync(`git ${args}`, {
+      cwd: repo3,
+      encoding: 'utf8',
+      env: gitEnv3,
+    }).trim()
   git3('init -q')
   git3('add index.js')
   git3('commit -qm init')
@@ -716,7 +758,10 @@ check(
     const notes = []
     const exec = mkCommitExec(msgs, notes)
     await exec.launch('build', makeCommitCtx('e2e-commit-true'), 'commit=true')
-    check('commit=true: build prompt injected', msgs.some((m) => m.includes('Implement the task')))
+    check(
+      'commit=true: build prompt injected',
+      msgs.some((m) => m.includes('Implement the task')),
+    )
     await exec.onStepDone({}) // build done → commit_changes auto-skip
     check(
       'commit=true: "Commit changes?" picker auto-skipped',
@@ -730,16 +775,24 @@ check(
     )
     // A failed push does not satisfy the step_result gate → the nudgePrompt
     // re-fires on the same step (the gate keeps the run until a success result).
-    await exec.onStepDone({ result: 'push-failed: remote rejected (non-fast-forward)' })
+    await exec.onStepDone({
+      result: 'push-failed: remote rejected (non-fast-forward)',
+    })
     check(
       'commit=true: failed push re-nudges the commit step (nudgePrompt injected)',
       msgs.at(-1)?.includes('The push has not succeeded yet') &&
         readState3('e2e-commit-true').execution?.currentStep === 'commit_push',
     )
     await exec.onStepDone({ result: 'pushed' }) // push succeeded → summarize
-    check('commit=true: summarize prompt injected after the commit step', msgs.at(-1)?.includes('What to test'))
+    check(
+      'commit=true: summarize prompt injected after the commit step',
+      msgs.at(-1)?.includes('What to test'),
+    )
     await exec.onStepDone({})
-    check('commit=true: run finished ($done)', readState3('e2e-commit-true').execution?.status === 'done')
+    check(
+      'commit=true: run finished ($done)',
+      readState3('e2e-commit-true').execution?.status === 'done',
+    )
   }
 
   // (b) commit=false → the picker is auto-skipped straight to summarize,
@@ -755,9 +808,15 @@ check(
       notes.some((n) => n.includes('auto-skipping user step "Commit changes?" (commit=false)')) &&
         msgs.at(-1)?.includes('What to test'),
     )
-    check('commit=false: no commit_push prompt injected', !msgs.some((m) => m.includes('git push -u origin adx/')))
+    check(
+      'commit=false: no commit_push prompt injected',
+      !msgs.some((m) => m.includes('git push -u origin adx/')),
+    )
     await exec.onStepDone({})
-    check('commit=false: run finished ($done)', readState3('e2e-commit-false').execution?.status === 'done')
+    check(
+      'commit=false: run finished ($done)',
+      readState3('e2e-commit-false').execution?.status === 'done',
+    )
   }
 }
 
@@ -770,14 +829,18 @@ check(
   const first = join(specDir, 'spec-20250101-000000.md')
   const p1 = await spec.writeSpecFile(scratchRepo, first, '# spec one\n')
   const p2 = await spec.writeSpecFile(scratchRepo, first, '# spec two\n')
-  check('2nd same-second spec gets a unique suffix', p1 === first && p2 === join(specDir, 'spec-20250101-000000-2.md'))
+  check(
+    '2nd same-second spec gets a unique suffix',
+    p1 === first && p2 === join(specDir, 'spec-20250101-000000-2.md'),
+  )
   check(
     'first spec left intact (no silent overwrite)',
     readFileSync(p1, 'utf8') === '# spec one\n' && readFileSync(p2, 'utf8') === '# spec two\n',
   )
   check(
     'uniqueSpecPath reports a free path unchanged',
-    spec.uniqueSpecPath(join(specDir, 'spec-20250101-000001.md')) === join(specDir, 'spec-20250101-000001.md'),
+    spec.uniqueSpecPath(join(specDir, 'spec-20250101-000001.md')) ===
+      join(specDir, 'spec-20250101-000001.md'),
   )
 }
 
@@ -796,7 +859,11 @@ check(
   // no widget (the extension's updateWidget early-returns without UI calls).
   writeFileSync(
     join(scratchRepo, '.pi', 'adx-workflow.json'),
-    JSON.stringify({ defaultPlanMode: false, showWidget: false, autoMode: false }),
+    JSON.stringify({
+      defaultPlanMode: false,
+      showWidget: false,
+      autoMode: false,
+    }),
   )
 
   const freshMsgs = []
@@ -841,7 +908,9 @@ check(
     return sections
   }
   const multiState = (sessionId) =>
-    JSON.parse(readFileSync(join(scratchRepo, '.pi', 'adx-flow', 'state', `${sessionId}.json`), 'utf8'))
+    JSON.parse(
+      readFileSync(join(scratchRepo, '.pi', 'adx-flow', 'state', `${sessionId}.json`), 'utf8'),
+    )
 
   // (a) A stale legacy shared file with an in-flight run (pre-per-session era).
   const legacyPath = join(scratchRepo, '.pi', 'adx-flow', 'state.json')
@@ -850,7 +919,9 @@ check(
     JSON.stringify(
       {
         version: 1,
-        metadata: { criteria: [{ id: '1', description: 'Legacy criterion', status: 'completed' }] },
+        metadata: {
+          criteria: [{ id: '1', description: 'Legacy criterion', status: 'completed' }],
+        },
         execution: {
           workflowId: 'build-verify',
           workflowName: 'Build & Verify',
@@ -871,9 +942,18 @@ check(
   const legacyBefore = readFileSync(legacyPath, 'utf8')
   freshMsgs.length = 0
   await startSession('new', 'multi-a')
-  check('(a) new session with legacy in-flight run: no step prompt auto-injected', freshMsgs.length === 0)
-  check('(a) new session: legacy file untouched (no migratedTo mark)', readFileSync(legacyPath, 'utf8') === legacyBefore)
-  check('(a) new session: no builder prompt section (executor inactive)', !('adx-impl' in sectionsOf()))
+  check(
+    '(a) new session with legacy in-flight run: no step prompt auto-injected',
+    freshMsgs.length === 0,
+  )
+  check(
+    '(a) new session: legacy file untouched (no migratedTo mark)',
+    readFileSync(legacyPath, 'utf8') === legacyBefore,
+  )
+  check(
+    '(a) new session: no builder prompt section (executor inactive)',
+    !('adx-impl' in sectionsOf()),
+  )
   // (a) is done with the legacy file: remove it so later scenarios' widget
   // "active" check (legacy fallback in widgets.readState) isn't disturbed.
   rmSync(legacyPath)
@@ -886,7 +966,9 @@ check(
     JSON.stringify(
       {
         version: 1,
-        metadata: { criteria: [{ id: '1', description: 'Resume criterion', status: 'completed' }] },
+        metadata: {
+          criteria: [{ id: '1', description: 'Resume criterion', status: 'completed' }],
+        },
         execution: {
           workflowId: 'build-verify',
           workflowName: 'Build & Verify',
@@ -906,17 +988,31 @@ check(
   )
   freshMsgs.length = 0
   await startSession('resume', 'multi-b')
-  check('(b) resume of in-flight session: step prompt auto-injected (never-stop)', freshMsgs.length === 1 && freshMsgs[0].includes('flow_step_done'))
+  check(
+    '(b) resume of in-flight session: step prompt auto-injected (never-stop)',
+    freshMsgs.length === 1 && freshMsgs[0].includes('flow_step_done'),
+  )
   check('(b) resume: builder prompt section active', 'adx-impl' in sectionsOf())
 
   // (c) /new after that session: /adx-run writes the NEW session's file; the
   // old session's in-flight run stays intact in its own file.
   freshMsgs.length = 0
   await startSession('new', 'multi-c')
-  check('(c) after /new: executor state reset (no builder section from the old run)', !('adx-impl' in sectionsOf()))
+  check(
+    '(c) after /new: executor state reset (no builder section from the old run)',
+    !('adx-impl' in sectionsOf()),
+  )
   await extCommands['adx-run'].handler('build-verify worklocation=current', multiCtx('multi-c'))
-  check('(c) /adx-run after /new writes the NEW session state file', multiState('multi-c').execution?.status === 'running' && multiState('multi-c').execution?.currentStep === 'build')
-  check('(c) old session file untouched (in-flight run stays there)', multiState('multi-b').execution?.status === 'running' && multiState('multi-b').execution?.currentStep === 'build')
+  check(
+    '(c) /adx-run after /new writes the NEW session state file',
+    multiState('multi-c').execution?.status === 'running' &&
+      multiState('multi-c').execution?.currentStep === 'build',
+  )
+  check(
+    '(c) old session file untouched (in-flight run stays there)',
+    multiState('multi-b').execution?.status === 'running' &&
+      multiState('multi-b').execution?.currentStep === 'build',
+  )
 
   // (d) Finished run leaves planMode=false: emulate the fixed launch path —
   // an AWAITED planMode=false persist (exitPlanMode) must not be clobbered
@@ -928,7 +1024,9 @@ check(
     JSON.stringify(
       {
         version: 1,
-        metadata: { criteria: [{ id: '1', description: 'Race criterion', status: 'completed' }] },
+        metadata: {
+          criteria: [{ id: '1', description: 'Race criterion', status: 'completed' }],
+        },
         execution: null,
         planMode: true,
       },
@@ -953,11 +1051,17 @@ check(
     },
   })
   await dExec.launch('build', multiCtx('multi-d'), 'worklocation=current commit=false')
-  check('(d) build step prompt injected (race scenario run started)', dMsgs.length === 1 && dMsgs[0].includes('criteria'))
+  check(
+    '(d) build step prompt injected (race scenario run started)',
+    dMsgs.length === 1 && dMsgs[0].includes('criteria'),
+  )
   await dExec.onStepDone({}) // build done → commit auto-skipped → summarize
   check('(d) summarize prompt injected after auto-skip', dMsgs.at(-1)?.includes('What to test'))
   await dExec.onStepDone({})
-  check('(d) finished run leaves planMode=false in its state file', multiState('multi-d').execution?.status === 'done' && multiState('multi-d').planMode === false)
+  check(
+    '(d) finished run leaves planMode=false in its state file',
+    multiState('multi-d').execution?.status === 'done' && multiState('multi-d').planMode === false,
+  )
 
   // (e) Re-entering plan mode AFTER a completed run (execution stays done)
   // and stopping mid-plan must restore plan mode on resume — the guard must
@@ -967,7 +1071,9 @@ check(
     JSON.stringify(
       {
         version: 1,
-        metadata: { criteria: [{ id: '1', description: 'Next iteration', status: 'completed' }] },
+        metadata: {
+          criteria: [{ id: '1', description: 'Next iteration', status: 'completed' }],
+        },
         execution: {
           workflowId: 'build',
           workflowName: 'Build',
@@ -990,7 +1096,10 @@ check(
   const eCtx = multiCtx('multi-e', eNotes)
   await extHandlers.session_start[0]({ type: 'session_start', reason: 'resume' }, eCtx)
   check('(e) plan re-entered after a done run is restored on resume', 'adx-plan' in sectionsOf())
-  check('(e) "plan mode restored" notification emitted', eNotes.some((n) => n.includes('plan mode restored')))
+  check(
+    '(e) "plan mode restored" notification emitted',
+    eNotes.some((n) => n.includes('plan mode restored')),
+  )
 
   // (f) plan→spec switch: the fire-and-forget exitPlanMode continuation
   // must not clear the SPEC badge it was superseded by (badge writes are
@@ -999,7 +1108,11 @@ check(
   // project config back on and re-load it via a fresh session_start.
   writeFileSync(
     join(scratchRepo, '.pi', 'adx-workflow.json'),
-    JSON.stringify({ defaultPlanMode: false, showWidget: true, autoMode: false }),
+    JSON.stringify({
+      defaultPlanMode: false,
+      showWidget: true,
+      autoMode: false,
+    }),
   )
   await extHandlers.session_start[0]({ type: 'session_start', reason: 'new' }, multiCtx('multi-f'))
   const statusWrites = []
@@ -1017,7 +1130,10 @@ check(
   await extCommands['adx-spec'].handler('', fCtx)
   // Let the pending exit continuation (post-persist) settle.
   for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r))
-  check('(f) plan→spec switch keeps the SPEC badge (no clobber)', statusWrites.at(-1)?.includes('[SPEC]') === true)
+  check(
+    '(f) plan→spec switch keeps the SPEC badge (no clobber)',
+    statusWrites.at(-1)?.includes('[SPEC]') === true,
+  )
 
   // (g) /new after a plan-mode session: in-memory mode state must not leak
   // into the new session (the extension closure + widget badge survive for
@@ -1036,7 +1152,10 @@ check(
   await extCommands['adx-plan'].handler('', gCtx)
   check('(g) [PLAN] badge set before /new', gStatus.at(-1)?.includes('[PLAN]') === true)
   await extHandlers.session_start[0]({ type: 'session_start', reason: 'new' }, gCtx)
-  check('(g) /new after plan mode: no adx-plan section (in-memory state reset)', !('adx-plan' in sectionsOf()))
+  check(
+    '(g) /new after plan mode: no adx-plan section (in-memory state reset)',
+    !('adx-plan' in sectionsOf()),
+  )
   check('(g) /new clears the [PLAN] badge', gStatus.at(-1) === undefined)
 }
 

@@ -22,7 +22,13 @@ if (typeof ext !== 'function') {
 
 // Fake a minimal ExtensionAPI to exercise registration paths. `on` captures
 // the handlers so the tool_call guard can be exercised below.
-const registered = { tools: [], commands: new Map(), shortcuts: [], events: [], flags: [] }
+const registered = {
+  tools: [],
+  commands: new Map(),
+  shortcuts: [],
+  events: [],
+  flags: [],
+}
 const handlers = new Map()
 const pi = {
   registerTool: (t) => registered.tools.push(t.name),
@@ -58,11 +64,20 @@ console.log('events:', registered.events.join(', '))
 
 // Command set: 8 canonical commands.
 const expectedCommands = [
-  'adx-plan', 'adx-spec', 'adx-approve', 'adx-run',
-  'adx-status', 'adx-resume', 'adx-cancel', 'adx-config',
+  'adx-plan',
+  'adx-spec',
+  'adx-approve',
+  'adx-run',
+  'adx-status',
+  'adx-resume',
+  'adx-cancel',
+  'adx-config',
 ]
 if (registered.commands.size !== expectedCommands.length) {
-  console.error(`FAIL: expected ${expectedCommands.length} commands, got ${registered.commands.size}:`, [...registered.commands.keys()].join(', '))
+  console.error(
+    `FAIL: expected ${expectedCommands.length} commands, got ${registered.commands.size}:`,
+    [...registered.commands.keys()].join(', '),
+  )
   process.exit(1)
 }
 for (const name of expectedCommands) {
@@ -120,21 +135,39 @@ function check(label, ok) {
 
 try {
   // ctx_execute: read-only shell passes
-  check('ctx_execute shell read-only allowed', isAllowed(call('ctx_execute', { language: 'shell', code: 'git log --oneline -3' })))
+  check(
+    'ctx_execute shell read-only allowed',
+    isAllowed(call('ctx_execute', { language: 'shell', code: 'git log --oneline -3' })),
+  )
   // ctx_execute: python / javascript / typescript blocked (full FS access)
   for (const language of ['python', 'javascript', 'typescript']) {
-    check(`ctx_execute ${language} blocked`, isBlocked(call('ctx_execute', { language, code: 'print(1)' })))
+    check(
+      `ctx_execute ${language} blocked`,
+      isBlocked(call('ctx_execute', { language, code: 'print(1)' })),
+    )
   }
   // ctx_execute: missing language → fail-safe block
   check('ctx_execute without language blocked', isBlocked(call('ctx_execute', { code: 'ls' })))
   // ctx_execute: shell with && chains / file redirects blocked
-  check('ctx_execute shell && blocked', isBlocked(call('ctx_execute', { language: 'shell', code: 'ls && rm x' })))
-  check('ctx_execute shell redirect blocked', isBlocked(call('ctx_execute', { language: 'shell', code: 'ls > /tmp/out' })))
+  check(
+    'ctx_execute shell && blocked',
+    isBlocked(call('ctx_execute', { language: 'shell', code: 'ls && rm x' })),
+  )
+  check(
+    'ctx_execute shell redirect blocked',
+    isBlocked(call('ctx_execute', { language: 'shell', code: 'ls > /tmp/out' })),
+  )
   // codemode: always blocked (can invoke any tool, incl. write tools)
   check('codemode blocked', isBlocked(call('codemode', { code: 'console.log(1)' })))
   // ctx_batch: all-safe commands allowed, one unsafe command blocks
-  check('ctx_batch safe commands allowed', isAllowed(call('ctx_batch', { commands: ['git log --oneline -3', 'ls -la'] })))
-  check('ctx_batch unsafe command blocked', isBlocked(call('ctx_batch', { commands: ['ls', 'rm -rf /tmp/x'] })))
+  check(
+    'ctx_batch safe commands allowed',
+    isAllowed(call('ctx_batch', { commands: ['git log --oneline -3', 'ls -la'] })),
+  )
+  check(
+    'ctx_batch unsafe command blocked',
+    isBlocked(call('ctx_batch', { commands: ['ls', 'rm -rf /tmp/x'] })),
+  )
   // bash regression: read-only allowed, destructive blocked
   check('bash read-only allowed', isAllowed(call('bash', { command: 'git log --oneline -3' })))
   check('bash destructive blocked', isBlocked(call('bash', { command: 'npm install' })))

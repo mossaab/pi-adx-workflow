@@ -98,12 +98,18 @@ export class SessionModelSwitch {
     if (c.model && modelKey(c.model) === providerModel) return // already on it
     const ref = parseModelRef(providerModel)
     if (!ref) {
-      this.deps.notify(`adx: ${role} model "${providerModel}" is not a provider/model-id reference — ignored`, 'warning')
+      this.deps.notify(
+        `adx: ${role} model "${providerModel}" is not a provider/model-id reference — ignored`,
+        'warning',
+      )
       return
     }
     const found = c.modelRegistry.find(ref.provider, ref.id)
     if (!found) {
-      this.deps.notify(`adx: ${role} model "${providerModel}" not found in the model registry — ignored`, 'warning')
+      this.deps.notify(
+        `adx: ${role} model "${providerModel}" not found in the model registry — ignored`,
+        'warning',
+      )
       return
     }
     const firstOfChain = this.saved === undefined
@@ -113,7 +119,10 @@ export class SessionModelSwitch {
     if (ok) {
       this.deps.notify(`adx: ${role} model → ${providerModel}`, 'info')
     } else {
-      this.deps.notify(`adx: ${role} model → ${providerModel} failed (provider not authenticated)`, 'warning')
+      this.deps.notify(
+        `adx: ${role} model → ${providerModel} failed (provider not authenticated)`,
+        'warning',
+      )
       // Nothing ever switched in this chain: drop the memory so restore stays a no-op.
       if (firstOfChain) {
         this.saved = undefined

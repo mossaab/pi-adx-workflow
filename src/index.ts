@@ -28,7 +28,12 @@ import type {
 } from '@earendil-works/pi-coding-agent'
 import { getSettingsListTheme } from '@earendil-works/pi-coding-agent'
 import { SettingsList, type SettingItem } from '@earendil-works/pi-tui'
-import { createFlowMetaTool, createFlowStepDoneTool, createFlowPlanDoneTool, createSpecWriteTool } from './tools.js'
+import {
+  createFlowMetaTool,
+  createFlowStepDoneTool,
+  createFlowPlanDoneTool,
+  createSpecWriteTool,
+} from './tools.js'
 import {
   PLANNER_PROMPT_SECTION,
   AUTO_PLANNER_PROMPT_SECTION,
@@ -159,7 +164,8 @@ export default function adxWorkflowExtension(pi: ExtensionAPI): void {
   // `pi --adx-auto "goal: point 1, point 2, ..."` runs the whole pipeline
   // unattended: plan (refine the provided points) → build → verify → recap.
   pi.registerFlag('adx-auto', {
-    description: 'adx auto mode: plan → build → verify → recap without approvals (provide the acceptance points in the message)',
+    description:
+      'adx auto mode: plan → build → verify → recap without approvals (provide the acceptance points in the message)',
     type: 'boolean',
     default: false,
   })
@@ -189,7 +195,10 @@ export default function adxWorkflowExtension(pi: ExtensionAPI): void {
   /** An executor rejection (e.g. a state-lock timeout) must not surface as an
    *  unhandled promise rejection in a command handler — notify the user. */
   const executorFail = (what: string, err: unknown, c: ExtensionContext): void => {
-    c.ui.notify(`adx: ${what} failed — ${err instanceof Error ? err.message : String(err)}`, 'error')
+    c.ui.notify(
+      `adx: ${what} failed — ${err instanceof Error ? err.message : String(err)}`,
+      'error',
+    )
   }
 
   // Surface store-level state-file warnings (corrupt reset, version mismatch)
@@ -248,7 +257,11 @@ export default function adxWorkflowExtension(pi: ExtensionAPI): void {
         const state = await loadState(c.cwd, sid)
         const criteria = state.metadata['criteria'] ?? []
         const rel = defaultSpecPath(c.cwd)
-        const written = await writeSpecFile(c.cwd, resolvePath(c.cwd, rel), composeSpecMarkdown({ criteria, title: 'Session spec' }))
+        const written = await writeSpecFile(
+          c.cwd,
+          resolvePath(c.cwd, rel),
+          composeSpecMarkdown({ criteria, title: 'Session spec' }),
+        )
         // Display the concise project-relative form (the written path may carry
         // a collision suffix); the absolute path stays the write source of truth.
         return relative(c.cwd, written)
@@ -293,11 +306,17 @@ export default function adxWorkflowExtension(pi: ExtensionAPI): void {
     showBadge(
       autoMode
         ? { mode: 'auto', detail: 'plan → build → verify → recap' }
-        : { mode: 'plan', detail: 'read-only · /adx-approve to exit · /adx-run to start' },
+        : {
+            mode: 'plan',
+            detail: 'read-only · /adx-approve to exit · /adx-run to start',
+          },
     )
     // Config model for the planning roles (no-op when models.plan is unset).
     void sessionModels.apply('plan', config.models?.['plan'])
-    notify('adx: plan mode ON (read-only). Propose acceptance criteria with flow_meta. Exit: /adx-approve or Ctrl+Alt+A.', 'info')
+    notify(
+      'adx: plan mode ON (read-only). Propose acceptance criteria with flow_meta. Exit: /adx-approve or Ctrl+Alt+A.',
+      'info',
+    )
   }
 
   async function exitPlanMode(
@@ -334,7 +353,10 @@ export default function adxWorkflowExtension(pi: ExtensionAPI): void {
     pi.setActiveTools(getSpecModeTools(pi.getActiveTools()))
     specPath = pathArg || undefined
     void persistSpecMode(true, specPath)
-    showBadge({ mode: 'spec', detail: `read-only · /adx-approve to exit${specPath ? ` · spec: ${specPath}` : ''}` })
+    showBadge({
+      mode: 'spec',
+      detail: `read-only · /adx-approve to exit${specPath ? ` · spec: ${specPath}` : ''}`,
+    })
     // Same planning role as plan mode (no-op when models.plan is unset).
     void sessionModels.apply('plan', config.models?.['plan'])
     notify(
@@ -388,8 +410,8 @@ export default function adxWorkflowExtension(pi: ExtensionAPI): void {
 
   pi.registerCommand('adx-spec', {
     description:
-      'Enter spec mode (read-only brainstorming/research; writes a spec file, no build/verify/review). '
-      + 'Optional .md path arg, e.g. /adx-spec SPEC.md (default: .pi/specs/<slug>.md)',
+      'Enter spec mode (read-only brainstorming/research; writes a spec file, no build/verify/review). ' +
+      'Optional .md path arg, e.g. /adx-spec SPEC.md (default: .pi/specs/<slug>.md)',
     handler: async (args, c) => {
       ctx = c
       if (specMode) {
@@ -401,7 +423,10 @@ export default function adxWorkflowExtension(pi: ExtensionAPI): void {
         // The path must be a single token and a valid .md location inside the
         // project — refuse immediately, before the user spends a session on it.
         if (raw.includes(' ')) {
-          c.ui.notify('adx: usage: /adx-spec <path.md> (a single .md path inside the project)', 'warning')
+          c.ui.notify(
+            'adx: usage: /adx-spec <path.md> (a single .md path inside the project)',
+            'warning',
+          )
           return
         }
         const problem = specPathError(c.cwd, raw)
@@ -425,7 +450,8 @@ export default function adxWorkflowExtension(pi: ExtensionAPI): void {
     else c.ui.notify('adx: already in build mode (plan mode is off)', 'info')
   }
   pi.registerCommand('adx-approve', {
-    description: 'Approve the plan/spec: switch to build mode (turn plan/spec mode off) without launching a workflow',
+    description:
+      'Approve the plan/spec: switch to build mode (turn plan/spec mode off) without launching a workflow',
     handler: approveHandler,
   })
 
@@ -446,11 +472,17 @@ export default function adxWorkflowExtension(pi: ExtensionAPI): void {
     const first = tokens[0]
     const hasWorkflowToken = first !== undefined && !first.includes('=')
     const workflow = hasWorkflowToken
-        ? first
-        : config.defaultBuildWorkflow === 'build-verify' ? 'build-verify' : 'build'
+      ? first
+      : config.defaultBuildWorkflow === 'build-verify'
+        ? 'build-verify'
+        : 'build'
     const params = hasWorkflowToken ? tokens.slice(1).join(' ') : tokens.join(' ')
     try {
-      await executor.launch(workflow, c, workflow === 'build-verify' ? withConfigDefaults(params) : params)
+      await executor.launch(
+        workflow,
+        c,
+        workflow === 'build-verify' ? withConfigDefaults(params) : params,
+      )
     } catch (err) {
       executorFail('launch', err, c)
     }
@@ -495,12 +527,14 @@ export default function adxWorkflowExtension(pi: ExtensionAPI): void {
   })
 
   pi.registerCommand('adx-config', {
-    description: 'Open the adx config editor; "show" prints the effective config; "set <key>=<value> [project]" updates the config file',
+    description:
+      'Open the adx config editor; "show" prints the effective config; "set <key>=<value> [project]" updates the config file',
     handler: async (args, c) => {
       ctx = c
       const raw = (args ?? '').trim()
       const keys = Object.keys(DEFAULT_CONFIG) as Exclude<keyof AdxConfig, 'models'>[]
-      const toValue = (v: string): boolean | string => (v === 'true' ? true : v === 'false' ? false : v)
+      const toValue = (v: string): boolean | string =>
+        v === 'true' ? true : v === 'false' ? false : v
       let effective: Omit<Required<AdxConfig>, 'models'> & Pick<AdxConfig, 'models'> = {
         ...DEFAULT_CONFIG,
         ...config,
@@ -514,7 +548,10 @@ export default function adxWorkflowExtension(pi: ExtensionAPI): void {
       // ------------------------------------------------------------------ menu
       if (raw === 'edit' || raw === '') {
         if (!c.hasUI) {
-          c.ui.notify('adx config: edit needs an interactive session — use /adx-config show or set', 'warning')
+          c.ui.notify(
+            'adx config: edit needs an interactive session — use /adx-config show or set',
+            'warning',
+          )
           return
         }
         const scopeLabel = await c.ui.select('adx config: which file to edit?', [
@@ -526,13 +563,17 @@ export default function adxWorkflowExtension(pi: ExtensionAPI): void {
           return
         }
         const scope: 'user' | 'project' = scopeLabel.startsWith('User') ? 'user' : 'project'
-        const scopeShown = scope === 'user' ? userConfigPath() : relative(c.cwd, projectConfigPath(c.cwd))
+        const scopeShown =
+          scope === 'user' ? userConfigPath() : relative(c.cwd, projectConfigPath(c.cwd))
         const changes: string[] = []
         const RAW = 'Edit raw JSON…'
         const DONE = 'Done'
         /** Shared raw-JSON edit: ui.editor + validation + write. True when written. */
         const editRawJson = async (): Promise<boolean> => {
-          const edited = await c.ui.editor(`adx config — ${scope} raw JSON (${scopeShown})`, readConfigRaw(c.cwd, scope))
+          const edited = await c.ui.editor(
+            `adx config — ${scope} raw JSON (${scopeShown})`,
+            readConfigRaw(c.cwd, scope),
+          )
           if (edited === undefined) return false
           const parsed = validateConfigJson(edited)
           if (!parsed.ok) {
@@ -607,7 +648,8 @@ export default function adxWorkflowExtension(pi: ExtensionAPI): void {
                 label: k,
                 description: `${CONFIG_KEY_HINT[k]}  (from: ${configValueOrigin(k, layers)})`,
                 currentValue: String(effective[k]),
-                values: k === 'defaultBuildWorkflow' ? ['build', 'build-verify'] : ['true', 'false'],
+                values:
+                  k === 'defaultBuildWorkflow' ? ['build', 'build-verify'] : ['true', 'false'],
               }))
               for (const r of MODEL_ROLES) {
                 items.push({
@@ -642,7 +684,12 @@ export default function adxWorkflowExtension(pi: ExtensionAPI): void {
                     c.ui.notify(`adx: ${scope} config: models.${role}=${value}`, 'info')
                     return
                   }
-                  setConfigValue(c.cwd, id as Exclude<keyof AdxConfig, 'models'>, toValue(value), scope)
+                  setConfigValue(
+                    c.cwd,
+                    id as Exclude<keyof AdxConfig, 'models'>,
+                    toValue(value),
+                    scope,
+                  )
                   reload()
                   changes.push(`${id}=${value}`)
                   c.ui.notify(`adx: ${scope} config: ${id}=${value}`, 'info')
@@ -675,7 +722,10 @@ export default function adxWorkflowExtension(pi: ExtensionAPI): void {
             )
             if (choice === undefined) return false
             if (choice === CUSTOM) {
-              const typed = await c.ui.input(`adx config — ${role}: model reference`, 'provider/model-id, e.g. litellm/qwen3.8-27b')
+              const typed = await c.ui.input(
+                `adx config — ${role}: model reference`,
+                'provider/model-id, e.g. litellm/qwen3.8-27b',
+              )
               if (typed === undefined) return false
               choice = typed.trim()
               if (!choice) return false
@@ -687,11 +737,17 @@ export default function adxWorkflowExtension(pi: ExtensionAPI): void {
             }
             const ref = parseModelRef(choice)
             if (!ref) {
-              c.ui.notify(`adx: "${choice}" is not a provider/model-id reference — not set`, 'warning')
+              c.ui.notify(
+                `adx: "${choice}" is not a provider/model-id reference — not set`,
+                'warning',
+              )
               return false
             }
             if (!c.modelRegistry.find(ref.provider, ref.id)) {
-              c.ui.notify(`adx: model "${choice}" is not in the registry — saved anyway (checked again at use time)`, 'warning')
+              c.ui.notify(
+                `adx: model "${choice}" is not in the registry — saved anyway (checked again at use time)`,
+                'warning',
+              )
             }
             setModelRole(c.cwd, role, choice, scope)
             c.ui.notify(`adx: ${scope} config: models.${role}=${choice}`, 'info')
@@ -700,9 +756,12 @@ export default function adxWorkflowExtension(pi: ExtensionAPI): void {
           while (true) {
             const layers = loadConfigLayers(c.cwd)
             const rows = keys.map(
-              (k) => `${k} = ${String(effective[k])}  —  ${CONFIG_KEY_HINT[k]}  (${configValueOrigin(k, layers)})`,
+              (k) =>
+                `${k} = ${String(effective[k])}  —  ${CONFIG_KEY_HINT[k]}  (${configValueOrigin(k, layers)})`,
             )
-            const modelRows = MODEL_ROLES.map((r) => `${r} model = ${config.models?.[r] ?? '(default)'}  —  ${MODEL_ROLE_HINT[r]}`)
+            const modelRows = MODEL_ROLES.map(
+              (r) => `${r} model = ${config.models?.[r] ?? '(default)'}  —  ${MODEL_ROLE_HINT[r]}`,
+            )
             const keyLabel = await c.ui.select(
               `adx config — ${scope} file: ${scopeShown} — pick a row to toggle it`,
               [...rows, ...modelRows, RAW, DONE],
@@ -726,7 +785,9 @@ export default function adxWorkflowExtension(pi: ExtensionAPI): void {
             const current = effective[key]
             const value: boolean | string =
               key === 'defaultBuildWorkflow'
-                ? current === 'build' ? 'build-verify' : 'build'
+                ? current === 'build'
+                  ? 'build-verify'
+                  : 'build'
                 : !current
             setConfigValue(c.cwd, key, value, scope)
             reload()
@@ -735,7 +796,8 @@ export default function adxWorkflowExtension(pi: ExtensionAPI): void {
           }
         }
         if (changes.length > 0) {
-          const detail = changes.length <= 5 ? ` (${changes.join(', ')})` : ` (${changes.length} changes)`
+          const detail =
+            changes.length <= 5 ? ` (${changes.join(', ')})` : ` (${changes.length} changes)`
           c.ui.notify(`adx: ${scope} config updated${detail} — ${CONFIG_APPLY_NOTE}`, 'info')
         } else {
           c.ui.notify('adx config: no changes', 'info')
@@ -760,7 +822,10 @@ export default function adxWorkflowExtension(pi: ExtensionAPI): void {
         if (key.startsWith('models.')) {
           const role = key.slice('models.'.length)
           if (!(MODEL_ROLES as readonly string[]).includes(role)) {
-            c.ui.notify(`adx: unknown model role "${role}" (valid: ${MODEL_ROLES.join(', ')})`, 'warning')
+            c.ui.notify(
+              `adx: unknown model role "${role}" (valid: ${MODEL_ROLES.join(', ')})`,
+              'warning',
+            )
             return
           }
           if (valRaw && !parseModelRef(valRaw)) {
@@ -792,7 +857,10 @@ export default function adxWorkflowExtension(pi: ExtensionAPI): void {
           return
         }
         if (key === 'defaultBuildWorkflow' && value !== 'build' && value !== 'build-verify') {
-          c.ui.notify(`adx: "defaultBuildWorkflow" must be "build" or "build-verify" (got "${valRaw}")`, 'warning')
+          c.ui.notify(
+            `adx: "defaultBuildWorkflow" must be "build" or "build-verify" (got "${valRaw}")`,
+            'warning',
+          )
           return
         }
         setConfigValue(c.cwd, key as keyof AdxConfig, value, scope)
@@ -806,7 +874,10 @@ export default function adxWorkflowExtension(pi: ExtensionAPI): void {
 
       // ------------------------------------------------------------------ show (bare / show)
       if (raw !== '' && raw !== 'show') {
-        c.ui.notify('usage: /adx-config [show | set <key>=<value> [project]] — bare /adx-config opens the editor', 'warning')
+        c.ui.notify(
+          'usage: /adx-config [show | set <key>=<value> [project]] — bare /adx-config opens the editor',
+          'warning',
+        )
         return
       }
       const layers = loadConfigLayers(c.cwd)
@@ -853,7 +924,8 @@ export default function adxWorkflowExtension(pi: ExtensionAPI): void {
     sessionId = c.sessionManager.getSessionId()
     // First run: give the user a ready-to-edit config file with the defaults.
     const created = ensureUserConfig()
-    if (created) c.ui.notify(`adx: created default config at ${created} (edit to customize)`, 'info')
+    if (created)
+      c.ui.notify(`adx: created default config at ${created} (edit to customize)`, 'info')
     config = loadConfig(c.cwd)
 
     if (event.reason === 'new' || event.reason === 'fork') {
@@ -896,7 +968,10 @@ export default function adxWorkflowExtension(pi: ExtensionAPI): void {
     setLegacyAdoption(true)
     const state = await loadState(c.cwd, sessionId)
     if (state.execution && state.execution.status !== 'done') {
-      c.ui.notify(`adx: restoring workflow "${state.execution.workflowName}" (status: ${state.execution.status})`, 'info')
+      c.ui.notify(
+        `adx: restoring workflow "${state.execution.workflowName}" (status: ${state.execution.status})`,
+        'info',
+      )
       await executor.restore(state, c)
     } else if (pi.getFlag('adx-auto') === true || config.autoMode === true) {
       // Unattended pipeline: straight into plan mode (refine the provided
@@ -915,12 +990,18 @@ export default function adxWorkflowExtension(pi: ExtensionAPI): void {
       // that was genuinely left open — including a fresh plan started after
       // a previous run finished.
       enterPlanMode((m, l) => c.ui.notify(m, l ?? 'info'))
-      c.ui.notify('adx: plan mode restored (unfinished plan from last stop — continue with flow_meta, then /adx-run)', 'info')
+      c.ui.notify(
+        'adx: plan mode restored (unfinished plan from last stop — continue with flow_meta, then /adx-run)',
+        'info',
+      )
     } else if (state.specMode === true) {
       // The session was stopped mid-spec: restore spec mode (the spec file is
       // still pending — continue, then call spec_write once).
       enterSpecMode((m, l) => c.ui.notify(m, l ?? 'info'), state.specPath)
-      c.ui.notify('adx: spec mode restored (unfinished spec from last stop — continue, then call spec_write once)', 'info')
+      c.ui.notify(
+        'adx: spec mode restored (unfinished spec from last stop — continue, then call spec_write once)',
+        'info',
+      )
     }
   })
 
@@ -944,7 +1025,9 @@ export default function adxWorkflowExtension(pi: ExtensionAPI): void {
       delete sections['adx-plan']
       delete sections['adx-impl']
     } else if (planMode) {
-      sections['adx-plan'] = (autoMode ? AUTO_PLANNER_PROMPT_SECTION : PLANNER_PROMPT_SECTION).trim()
+      sections['adx-plan'] = (
+        autoMode ? AUTO_PLANNER_PROMPT_SECTION : PLANNER_PROMPT_SECTION
+      ).trim()
       delete sections['adx-impl']
     } else if (executor.isActive()) {
       sections['adx-impl'] = BUILDER_PROMPT_SECTION.trim()

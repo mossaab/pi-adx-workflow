@@ -78,11 +78,7 @@ export interface ExecutorDeps {
   /** Live session-model switching for the in-session roles (plan/build). */
   sessionModels?: SessionModelSwitch
   /** Injectable spawner (e2e). Default: in-house `pi -p` child process. */
-  spawn?: (
-    agent: string,
-    task: string,
-    opts?: Omit<SpawnOptions, 'resume'>,
-  ) => Promise<SpawnResult>
+  spawn?: (agent: string, task: string, opts?: Omit<SpawnOptions, 'resume'>) => Promise<SpawnResult>
   /** Injectable never-stop resume (e2e). Default: re-spawn the persisted child session. */
   resume?: (
     agent: string,
@@ -157,11 +153,18 @@ export class AdxExecutor {
     this.deps = deps
     this.spawn =
       deps.spawn ??
-      ((agent, task, opts) => spawnFlowAgent(agent, task, { cwd: this.cwd ?? process.cwd(), ...opts }))
+      ((agent, task, opts) =>
+        spawnFlowAgent(agent, task, {
+          cwd: this.cwd ?? process.cwd(),
+          ...opts,
+        }))
     this.resumeRun =
       deps.resume ??
       ((agent, runId, message, opts) =>
-        resumeFlowAgent(agent, runId, message, { cwd: this.cwd ?? process.cwd(), ...opts }))
+        resumeFlowAgent(agent, runId, message, {
+          cwd: this.cwd ?? process.cwd(),
+          ...opts,
+        }))
   }
 
   /** Child-process options: the parent's per-session state file (ADX_FLOW_STATE). */
@@ -182,8 +185,7 @@ export class AdxExecutor {
   // ------------------------------------------------------------------ queries
   isActive(): boolean {
     return (
-      this.run !== undefined &&
-      (this.run.status === 'running' || this.run.status === 'waiting')
+      this.run !== undefined && (this.run.status === 'running' || this.run.status === 'waiting')
     )
   }
 
@@ -228,14 +230,20 @@ export class AdxExecutor {
     const params = parseLaunchParams(rawArgs)
     for (const p of def.metadata.parameters ?? []) {
       if (p.required && !params[p.id]) {
-        this.deps.notify(`adx: missing required parameter "${p.id}" (${p.description ?? p.label})`, 'error')
+        this.deps.notify(
+          `adx: missing required parameter "${p.id}" (${p.description ?? p.label})`,
+          'error',
+        )
         return
       }
     }
 
     // startCondition gate (metadata conditions only in this port)
     const state = await loadState(ctx.cwd, this.sessionId)
-    if (def.startCondition && !this.matchesCondition(def.startCondition, { result: '', output: {} }, state)) {
+    if (
+      def.startCondition &&
+      !this.matchesCondition(def.startCondition, { result: '', output: {} }, state)
+    ) {
       this.deps.notify(`adx: start condition for "${def.metadata.name}" not met`, 'warning')
       return
     }
@@ -286,7 +294,10 @@ export class AdxExecutor {
     // agent step injects a neutral resume prompt instead of the failure-flavored
     // nudgePrompt ("condition not met, fix the issues").
     this.resumeReentry = true
-    this.deps.notify(`adx: resuming "${this.run.workflowName}" at step "${this.run.currentStep}"`, 'info')
+    this.deps.notify(
+      `adx: resuming "${this.run.workflowName}" at step "${this.run.currentStep}"`,
+      'info',
+    )
     await this.enterStep(this.run.currentStep)
   }
 
@@ -337,7 +348,10 @@ export class AdxExecutor {
     // "re-entry" and inject the failure-flavored nudgePrompt instead of a
     // neutral resume prompt.
     this.resumeReentry = true
-    this.deps.notify(`adx: re-entering step "${execution.currentStep}" of "${execution.workflowName}"`, 'info')
+    this.deps.notify(
+      `adx: re-entering step "${execution.currentStep}" of "${execution.workflowName}"`,
+      'info',
+    )
     await this.enterStep(execution.currentStep)
   }
 
@@ -446,14 +460,21 @@ export class AdxExecutor {
     // input (e.g. `auto=true` skips the "Where to work" picker in auto mode).
     const autoState = await loadState(this.cwd ?? process.cwd(), this.sessionId)
     const auto = step.transitions.find(
-      (t) => t.when.type === 'param' && this.matchesCondition(t.when, { result: '', output: {} }, autoState),
+      (t) =>
+        t.when.type === 'param' &&
+        this.matchesCondition(t.when, { result: '', output: {} }, autoState),
     )
     if (auto && auto.when.type === 'param') {
-      this.run.lastStepOutput = { content: `auto: ${auto.when.key}=${auto.when.value}` }
+      this.run.lastStepOutput = {
+        content: `auto: ${auto.when.key}=${auto.when.value}`,
+      }
       this.run.lastStepResult = 'auto'
       this.run.updatedAt = new Date().toISOString()
       await this.persist()
-      this.deps.notify(`adx: auto-skipping user step "${step.name}" (${auto.when.key}=${auto.when.value})`, 'info')
+      this.deps.notify(
+        `adx: auto-skipping user step "${step.name}" (${auto.when.key}=${auto.when.value})`,
+        'info',
+      )
       await this.enterStep(auto.goto)
       return
     }
@@ -557,7 +578,10 @@ export class AdxExecutor {
               'adx: verifier re-run skipped — code unchanged since the last pass and the gate is met',
               'info',
             )
-            const outcome: StepOutcome = { result: 'success', output: { content } }
+            const outcome: StepOutcome = {
+              result: 'success',
+              output: { content },
+            }
             await this.advance(step, outcome)
             return
           }
@@ -587,7 +611,11 @@ export class AdxExecutor {
     await rm(reportFile, { force: true }).catch(() => undefined)
     // Child model: workflow step `"model"` > config models[role] >
     // config models.flow > (ADX_FLOW_MODEL / default, resolved in subagent.ts).
-    const childModel = resolveChildModel(step.model, subAgentRole(step.subAgentType), this.deps.models?.())
+    const childModel = resolveChildModel(
+      step.model,
+      subAgentRole(step.subAgentType),
+      this.deps.models?.(),
+    )
     const spawnOpts: Omit<import('./subagent.js').SpawnOptions, 'resume'> = {
       ...this.childOpts(),
       ...(childModel ? { model: childModel } : {}),
@@ -643,10 +671,14 @@ export class AdxExecutor {
     // Child is done: restore the static criteria/step widget (also picks up
     // the child's flow_meta updates) now that the animated activity widget
     // is no longer needed.
-    if (this.lastCtx && this.deps.widgetEnabled?.() !== false) refreshFlowWidget(this.lastCtx, this.sessionId)
+    if (this.lastCtx && this.deps.widgetEnabled?.() !== false)
+      refreshFlowWidget(this.lastCtx, this.sessionId)
     const outcome: StepOutcome = result.ok
       ? { result: 'success', output: { content } }
-      : { result: 'error', output: { content: content || `sub-agent error: ${result.error}` } }
+      : {
+          result: 'error',
+          output: { content: content || `sub-agent error: ${result.error}` },
+        }
     await this.advance(step, outcome)
   }
 
@@ -656,8 +688,7 @@ export class AdxExecutor {
     const base = step.prompt
       ? resolveTemplate(step.prompt, this.templateContext())
       : 'Proceed with the current step.'
-    let prompt:
-      string
+    let prompt: string
     if (this.resumeReentry) {
       // Neutral re-entry: the run was blocked/stopped and resumed — no
       // transition failed. Tell the LLM to re-read the shared state and
@@ -668,9 +699,9 @@ export class AdxExecutor {
         `Re-read the current state with flow_meta (key "criteria" and any other keys you need), continue the step from where it left off, and do not redo work that is already done.`
     } else {
       prompt =
-        (isReentry && step.nudgePrompt
+        isReentry && step.nudgePrompt
           ? resolveTemplate(step.nudgePrompt, this.templateContext())
-          : base)
+          : base
     }
     prompt +=
       '\n\nOnce you are done, call flow_step_done.' +
@@ -720,10 +751,9 @@ export class AdxExecutor {
     // steer: the nudge fires mid-run (right after the flow_step_done tool
     // call); deliver it before the next LLM call so the LLM keeps working on
     // the same step within the current run.
-    this.deps.pi.sendUserMessage(
-      nudge + '\n\nOnce you are done, call flow_step_done.',
-      { deliverAs: 'steer' },
-    )
+    this.deps.pi.sendUserMessage(nudge + '\n\nOnce you are done, call flow_step_done.', {
+      deliverAs: 'steer',
+    })
   }
 
   // ------------------------------------------------------------------ auto-continue (never stop)
@@ -794,8 +824,7 @@ export class AdxExecutor {
       if (!this.matchesCondition(t.when, outcome, state)) continue
       // Falling through to the "always" fallback means every specific gate
       // was unmet — remember WHY so the next nudge is actionable.
-      run.lastNudgeReason =
-        t.when.type === 'always' ? this.unmetGateReason(step, state) : undefined
+      run.lastNudgeReason = t.when.type === 'always' ? this.unmetGateReason(step, state) : undefined
       run.lastStepOutput = outcome.output
       run.lastStepResult = outcome.result
       run.updatedAt = new Date().toISOString()
@@ -860,8 +889,10 @@ export class AdxExecutor {
     const state = this._lastState
     if (!state) return 'condition not met'
     const transitions = step.transitions ?? []
-    const onCriteria = transitions.some(
-      (t) => t.when.type === 'metadata_all_match' || t.when.type === 'metadata_all_in' ? t.when.key === 'criteria' : false,
+    const onCriteria = transitions.some((t) =>
+      t.when.type === 'metadata_all_match' || t.when.type === 'metadata_all_in'
+        ? t.when.key === 'criteria'
+        : false,
     )
     if (step.id === 'build' || onCriteria) {
       // Count only the criteria that block THIS step's gate (statuses outside
@@ -874,7 +905,10 @@ export class AdxExecutor {
           (t.when.type === 'metadata_all_match' || t.when.type === 'metadata_all_in') &&
           t.when.key === 'criteria',
       )
-      if (gate && (gate.when.type === 'metadata_all_match' || gate.when.type === 'metadata_all_in')) {
+      if (
+        gate &&
+        (gate.when.type === 'metadata_all_match' || gate.when.type === 'metadata_all_in')
+      ) {
         const accepted =
           gate.when.type === 'metadata_all_match' ? [gate.when.value] : gate.when.values
         const entries = state.metadata['criteria'] ?? []
@@ -886,11 +920,15 @@ export class AdxExecutor {
         if (pending > 0) return `${pending} criteria remaining`
       }
     }
-    const onFindings = transitions.some(
-      (t) => t.when.type === 'metadata_all_match' || t.when.type === 'metadata_all_in' ? t.when.key === 'review_findings' : false,
+    const onFindings = transitions.some((t) =>
+      t.when.type === 'metadata_all_match' || t.when.type === 'metadata_all_in'
+        ? t.when.key === 'review_findings'
+        : false,
     )
     if (onFindings) {
-      const open = (state.metadata['review_findings'] ?? []).filter((f) => f.status === 'open').length
+      const open = (state.metadata['review_findings'] ?? []).filter(
+        (f) => f.status === 'open',
+      ).length
       if (open > 0) return `${open} review findings still open`
     }
     return 'transition condition not met'
@@ -942,9 +980,7 @@ export class AdxExecutor {
     const state = this._lastState
     const cwd = this.cwd ?? process.cwd()
     const run = this.run
-    const currentStep = run
-      ? this.workflow?.steps.find((s) => s.id === run.currentStep)
-      : undefined
+    const currentStep = run ? this.workflow?.steps.find((s) => s.id === run.currentStep) : undefined
     return {
       workdir: cwd,
       reason: currentStep ? this.reasonFor(currentStep) : '',
@@ -981,7 +1017,11 @@ function execInDir(
       if (!error) {
         code = 0
       } else {
-        const e = error as { code?: string | number; killed?: boolean; message?: string }
+        const e = error as {
+          code?: string | number
+          killed?: boolean
+          message?: string
+        }
         if (e.killed) {
           code = -1
           reason = `timed out after ${timeoutMs}ms`

@@ -157,8 +157,8 @@ spec writing — **zero coding, zero verification, zero review**.
 - **Iterative reasoning** — the spec agent asks you 1-3 focused questions per
   turn (`ask_user`), explores the codebase read-only, and researches on the
   web (`web_search`, `fetch_content`, `source_check`).
-- **Output = a spec document** — a markdown file with *Context & goal*,
-  *Research notes*, *Decisions & assumptions*, and an *Acceptance criteria*
+- **Output = a spec document** — a markdown file with _Context & goal_,
+  _Research notes_, _Decisions & assumptions_, and an _Acceptance criteria_
   checklist. Written to `.pi/specs/<slug>.md` by default (auto-generated
   timestamp slug); pass a path to `/adx-spec` (e.g. `/adx-spec SPEC.md`) to
   choose the location. `spec_write` is called exactly once, at the end.
@@ -175,8 +175,8 @@ saves it to `.pi/specs/<slug>.md`, exits plan mode, and launches nothing.
 ### Typical session
 
 1. `/adx-plan`
-2. Ask for a feature: *"Add a dark mode toggle. Use flow_meta to define the
-   acceptance criteria."* — the planner explores (read-only) and adds
+2. Ask for a feature: _"Add a dark mode toggle. Use flow_meta to define the
+   acceptance criteria."_ — the planner explores (read-only) and adds
    criteria. Review them in the widget (or edit with `flow_meta`).
 3. `/adx-run` (quick: `build → summarize`) or `/adx-run build-verify`
    (full: `work_location → build → verify → code_review → finalize → summarize`).
@@ -192,11 +192,11 @@ State lives **per pi session** in `.pi/adx-flow/state/<sessionId>.json`
 own plan, and resuming a session restores exactly that session's plan/run.
 **New sessions (`/new`, fork) start 100% clean**: no execution is restored and no
 step auto-executes — an in-flight run left behind by a previous session stays in
-*that* session's own file and comes back only when you re-resume it. When a resumed
+_that_ session's own file and comes back only when you re-resume it. When a resumed
 session has no per-session file yet, an in-flight run still in the legacy shared
 `.pi/adx-flow/state.json` (status ≠ done) is adopted into its file once, so
 pre-per-session runs keep working — new sessions never touch the legacy file.
-Flow sub-agents (verifier / code reviewer) write to the *parent's* state file
+Flow sub-agents (verifier / code reviewer) write to the _parent's_ state file
 (passed via the `ADX_FLOW_STATE` env var) so their `flow_meta` updates land
 in the driving session's store. It survives pi restarts — `session_start`
 restores the resumed session's running run (and its plan/spec mode if the session
@@ -250,14 +250,14 @@ next use (each switch is announced in the TUI).
 }
 ```
 
-| Key | Default | Effect |
-|---|---|---|
-| `defaultPlanMode` | `false` | Start every pi session in plan mode (no active run to restore) |
-| `showWidget` | `true` | `false` hides the bottom flow/criteria widget entirely |
-| `autoMode` | `false` | Persistent `--adx-auto`: unattended plan → build → verify → recap (the CLI flag still wins when passed) |
-| `skipReview` | `false` | Default `skip_review=true` for the build-verify pipeline (picker + `/adx-run build-verify`); an explicit `skip_review=` in the command args wins |
-| `defaultBuildWorkflow` | `"build"` | Which workflow `/adx-run` launches: `"build"` (simple) or `"build-verify"` (full) |
-| `models` | `{}` | Per-role model (`"provider/model-id"`): `plan` (plan/spec mode) and `build` (builder steps) **switch the session model live** and restore it when the mode/run ends — your own model pick during the run always wins; `verify`/`review`/`flow` select the `pi -p` children's model (see [Sub-agents](#sub-agents)) |
+| Key                    | Default   | Effect                                                                                                                                                                                                                                                                                                             |
+| ---------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `defaultPlanMode`      | `false`   | Start every pi session in plan mode (no active run to restore)                                                                                                                                                                                                                                                     |
+| `showWidget`           | `true`    | `false` hides the bottom flow/criteria widget entirely                                                                                                                                                                                                                                                             |
+| `autoMode`             | `false`   | Persistent `--adx-auto`: unattended plan → build → verify → recap (the CLI flag still wins when passed)                                                                                                                                                                                                            |
+| `skipReview`           | `false`   | Default `skip_review=true` for the build-verify pipeline (picker + `/adx-run build-verify`); an explicit `skip_review=` in the command args wins                                                                                                                                                                   |
+| `defaultBuildWorkflow` | `"build"` | Which workflow `/adx-run` launches: `"build"` (simple) or `"build-verify"` (full)                                                                                                                                                                                                                                  |
+| `models`               | `{}`      | Per-role model (`"provider/model-id"`): `plan` (plan/spec mode) and `build` (builder steps) **switch the session model live** and restore it when the mode/run ends — your own model pick during the run always wins; `verify`/`review`/`flow` select the `pi -p` children's model (see [Sub-agents](#sub-agents)) |
 
 ## Never-stop (auto-continue)
 
@@ -285,13 +285,13 @@ The workflow never parks itself on you:
 
 ## Tools
 
-| Tool | Purpose |
-| --- | --- |
-| `flow_meta` | Shared workflow metadata store: `criteria`, `todos`, `review_findings`, `resume` (auto-continue notes) and `progress` (live display feed). Writes are atomic (per-process write chain + cross-process file lock — parent and `pi -p` children never lose updates); multi-item writes: `add_batch` (descriptions) / `update_batch` (items) |
-| `flow_step_done` | Ends the current workflow step; the executor evaluates transitions and injects the next prompt (or a nudge) |
-| `flow_plan_done` | Signals that planning is complete and hands off to the build pipeline (auto-launch in `--adx-auto`, picker in interactive mode — including **Spec only — stop**, which exports the criteria as a spec file and launches nothing) |
-| `ask_user` | Structured question (choice / confirm / text) that pauses the turn for a user answer — plan/spec-mode clarification |
-| `spec_write` | Writes the spec markdown document (spec mode only; `defaultActive: false`, so it is inactive in plan/build modes) — the single write channel while the workspace stays read-only |
+| Tool             | Purpose                                                                                                                                                                                                                                                                                                                                   |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `flow_meta`      | Shared workflow metadata store: `criteria`, `todos`, `review_findings`, `resume` (auto-continue notes) and `progress` (live display feed). Writes are atomic (per-process write chain + cross-process file lock — parent and `pi -p` children never lose updates); multi-item writes: `add_batch` (descriptions) / `update_batch` (items) |
+| `flow_step_done` | Ends the current workflow step; the executor evaluates transitions and injects the next prompt (or a nudge)                                                                                                                                                                                                                               |
+| `flow_plan_done` | Signals that planning is complete and hands off to the build pipeline (auto-launch in `--adx-auto`, picker in interactive mode — including **Spec only — stop**, which exports the criteria as a spec file and launches nothing)                                                                                                          |
+| `ask_user`       | Structured question (choice / confirm / text) that pauses the turn for a user answer — plan/spec-mode clarification                                                                                                                                                                                                                       |
+| `spec_write`     | Writes the spec markdown document (spec mode only; `defaultActive: false`, so it is inactive in plan/build modes) — the single write channel while the workspace stays read-only                                                                                                                                                          |
 
 ## Sub-agents
 
@@ -306,10 +306,10 @@ pi -p --mode json --extension <adx-workflow> --no-extensions --no-mcp --no-skill
     "<task>"
 ```
 
-| Agent | Role |
-| --- | --- |
-| `adx-verifier` | Independent criterion verification; sets `passed`/`failed` via `flow_meta` |
-| `adx-code-reviewer` | Reviews the git diff; manages `review_findings` via `flow_meta` |
+| Agent               | Role                                                                       |
+| ------------------- | -------------------------------------------------------------------------- |
+| `adx-verifier`      | Independent criterion verification; sets `passed`/`failed` via `flow_meta` |
+| `adx-code-reviewer` | Reviews the git diff; manages `review_findings` via `flow_meta`            |
 
 - **Fresh session per run** (session files in `.pi/adx-flow/sessions/`) → no
   retained in-process agent state → the "Agent is already processing" failure
@@ -366,7 +366,7 @@ Four workflows are bundled:
   marking criteria complete. Launched by `/adx-run`.
 - `build-verify` — **the full pipeline** (launched with `/adx-run build-verify`):
   `work_location → build → verify → code_review → finalize → commit? →
-  summarize`.
+summarize`.
 
 Both build pipelines end with an optional **commit & push** phase (`commit?`
 above), controlled by the `commit` launch parameter: `commit=true` runs the
@@ -382,10 +382,11 @@ In a **fresh worktree** (the `worklocation=new` path) it commits on the
 adx/<slug>` — with **no merge into the base branch**: the merge stays manual
 (open a PR or `git merge adx/<slug>` later), and the worktree + branch are
 kept in place for follow-up work.
+
 - `pr-review` — PR review + fixes + squash-merge (requires `gh`), launched
   with `/adx-run pr-review pr_number=123`.
 - `commit` — **commit & push**: `check_status → stage → commit → push →
-  summarize`. Stages only the session's files (never `git add -A`), commits
+summarize`. Stages only the session's files (never `git add -A`), commits
   with a clear message, and rebases onto origin if the push is rejected.
   Launched with `/adx-run commit` (optional `message="..."` param to set
   the commit message explicitly).
@@ -436,6 +437,7 @@ npm run e2e            # drive the full build-verify pipeline with fake pi + fak
 npm run test:gates     # transition-condition engine + workflow gate-order tests
 npm run e2e:lock       # cross-process state-lock test
 npm run typecheck      # tsc --noEmit (strict)
+npm run format         # prettier --write .   (format:check to verify only)
 ```
 
 `npm run setup-dev` replicates pi's runtime resolution: it symlinks the
@@ -456,8 +458,8 @@ directly, no build step.
 ### CI/CD
 
 - **CI** (`.github/workflows/ci.yml`): on every push to `main` and on pull
-  requests, GitHub Actions runs `npm ci` → `typecheck` → `smoke` → `e2e` →
-  `test:gates` → `e2e:lock` on Node 22. The test scripts' jiti lookup is
+  requests, GitHub Actions runs `npm ci` → `typecheck` → `format:check` →
+  `smoke` → `e2e` → `test:gates` → `e2e:lock` on Node 22. The test scripts' jiti lookup is
   pointed at the devDependency copy via `ADX_FLOW_JITI` (runners have no pi
   install).
 - **Publish** (`.github/workflows/npm-publish.yml`): publishing a
@@ -490,7 +492,7 @@ Contributions are welcome — fork, branch, and open a pull request.
   `ADX_FLOW_MODEL=<provider/model>` for all of them at once).
 - **Config not taking effect** — run `/adx-config show` to see the effective
   config and which files were read. Note: `defaultPlanMode` / `autoMode`
-  apply from the *next* session; the rest apply immediately.
+  apply from the _next_ session; the rest apply immediately.
 - **"Agent is already processing"** — structurally impossible here: flow
   children are isolated `pi -p` processes with fresh sessions, so no stuck
   retained child can block later spawns. A hung child is killed by the

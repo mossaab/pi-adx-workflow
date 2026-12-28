@@ -174,7 +174,9 @@ export function refreshFlowWidget(ctx: ExtensionContext, sessionId?: string): vo
         theme.fg('accent', exec.workflowName) +
         ' — ' +
         theme.fg('muted', `"${exec.currentStep}" (iter ${exec.iteration})`) +
-        (exec.status !== 'running' && exec.status !== 'done' ? theme.fg('muted', ` [${exec.status}]`) : ''),
+        (exec.status !== 'running' && exec.status !== 'done'
+          ? theme.fg('muted', ` [${exec.status}]`)
+          : ''),
     )
   }
 
@@ -184,10 +186,7 @@ export function refreshFlowWidget(ctx: ExtensionContext, sessionId?: string): vo
     for (const c of criteria) {
       const icon = STATUS_ICON[c.status] ?? '☐'
       const text = truncate(c.description, 60)
-      const body =
-        c.status === 'passed'
-          ? theme.strikethrough(text)
-          : text
+      const body = c.status === 'passed' ? theme.strikethrough(text) : text
       lines.push(`  ${icon} ${theme.fg('muted', c.id)} ${body}`)
     }
   }
@@ -197,7 +196,8 @@ export function refreshFlowWidget(ctx: ExtensionContext, sessionId?: string): vo
   const open = findings.filter((f) => f.status === 'open')
   if (open.length > 0) {
     lines.push(
-      '  ' + theme.fg('warning', `⚠ ${open.length} open review finding${open.length > 1 ? 's' : ''}`),
+      '  ' +
+        theme.fg('warning', `⚠ ${open.length} open review finding${open.length > 1 ? 's' : ''}`),
     )
   }
 
@@ -227,11 +227,14 @@ export function refreshFlowWidget(ctx: ExtensionContext, sessionId?: string): vo
  * active workflow's status line takes precedence over it (a finished run
  * does not block the badge).
  */
-export function setModeBadge(ctx: ExtensionContext, badge: ModeBadgeSpec | undefined, sessionId?: string): void {
+export function setModeBadge(
+  ctx: ExtensionContext,
+  badge: ModeBadgeSpec | undefined,
+  sessionId?: string,
+): void {
   modeBadge = badge
   const state = readState(ctx.cwd, sessionId)
-  const active =
-    state?.execution != null && state.execution.status !== 'done'
+  const active = state?.execution != null && state.execution.status !== 'done'
   if (badge === undefined) {
     if (!active) ctx.ui.setStatus(ADX_KEY, undefined)
     return
@@ -286,10 +289,7 @@ export function setSubAgentActivity(
   sessionId?: string,
 ): void {
   const ui = ctx.ui
-  const taskOneLine = truncate(
-    activity.task.replace(/\s+/g, ' ').trim(),
-    110,
-  )
+  const taskOneLine = truncate(activity.task.replace(/\s+/g, ' ').trim(), 110)
 
   ui.setWidget(ADX_KEY, (tui, theme) => {
     const t = theme ?? PLAIN_THEME
@@ -327,8 +327,7 @@ export function setSubAgentActivity(
         const progress = liveState?.metadata['progress']
         if (progress && progress.length > 0) {
           const latest = progress[progress.length - 1]
-          if (latest)
-            lines.push('  ' + t.fg('warning', `▸ ${truncate(latest.description, 100)}`))
+          if (latest) lines.push('  ' + t.fg('warning', `▸ ${truncate(latest.description, 100)}`))
         }
         // Live criteria checklist (icons flip as the child verifies).
         const criteria = liveState?.metadata['criteria'] ?? []

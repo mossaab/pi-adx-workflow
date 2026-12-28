@@ -21,12 +21,10 @@ export const PLAN_MODE_TOOLS = ['read', 'bash', 'grep', 'find', 'ls']
 
 export function getPlanModeTools(activeToolNames: string[]): string[] {
   return [
-    ...new Set(
-      [
-        ...activeToolNames.filter((n) => !PLAN_MODE_DISABLED_TOOLS.has(n)),
-        ...PLAN_MODE_TOOLS,
-      ],
-    ),
+    ...new Set([
+      ...activeToolNames.filter((n) => !PLAN_MODE_DISABLED_TOOLS.has(n)),
+      ...PLAN_MODE_TOOLS,
+    ]),
   ]
 }
 
@@ -38,12 +36,7 @@ export function getBuildModeTools(restoredTools: string[]): string[] {
 export const SPEC_MODE_TOOLS = ['spec_write']
 
 export function getSpecModeTools(activeToolNames: string[]): string[] {
-  return [
-    ...new Set([
-      ...getPlanModeTools(activeToolNames),
-      ...SPEC_MODE_TOOLS,
-    ]),
-  ]
+  return [...new Set([...getPlanModeTools(activeToolNames), ...SPEC_MODE_TOOLS])]
 }
 
 // ============================================================================

@@ -125,10 +125,7 @@
             "type": "metadata_all_in",
             "key": "criteria",
             "field": "status",
-            "values": [
-              "completed",
-              "passed"
-            ]
+            "values": ["completed", "passed"]
           },
           "goto": "verify"
         },
@@ -214,10 +211,7 @@
             "type": "metadata_all_in",
             "key": "review_findings",
             "field": "status",
-            "values": [
-              "resolved",
-              "dismissed"
-            ]
+            "values": ["resolved", "dismissed"]
           },
           "goto": "commit_changes"
         },

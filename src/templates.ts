@@ -42,7 +42,12 @@ const BUILT_IN_NAMES = [
  * formatCriteriaList: [PASSED], [NEEDS VERIFICATION], [FAILED], [NOT COMPLETED].
  */
 export function formatCriteriaList(
-  entries: Array<{ id: string; description: string; status?: string; [k: string]: unknown }>,
+  entries: Array<{
+    id: string
+    description: string
+    status?: string
+    [k: string]: unknown
+  }>,
 ): string {
   if (entries.length === 0) return '(none)'
   return entries
@@ -80,13 +85,12 @@ export function getModifiedFiles(workdir: string): string {
   }
   const inRepo = git(['rev-parse', '--is-inside-work-tree']) !== undefined
   if (!inRepo) return '(not a git repository)'
-  const tracked = git(['diff', '--name-only', 'HEAD']) ?? git(['diff', '--cached', '--name-only']) ?? ''
+  const tracked =
+    git(['diff', '--name-only', 'HEAD']) ?? git(['diff', '--cached', '--name-only']) ?? ''
   const untracked = git(['ls-files', '--others', '--exclude-standard']) ?? ''
   const files = [
     ...new Set(
-      [...tracked.split('\n'), ...untracked.split('\n')]
-        .map((s) => s.trim())
-        .filter(Boolean),
+      [...tracked.split('\n'), ...untracked.split('\n')].map((s) => s.trim()).filter(Boolean),
     ),
   ].sort()
   return files.length > 0 ? files.join('\n') : '(no modifications)'
@@ -145,7 +149,10 @@ let hashCache: { at: number; key: string; value: string | undefined } | undefine
  * {{projectLines}} / {{projectFileCount}} template variables so verify prompts
  * can keep the effort proportional to the project size.
  */
-export function projectStats(workdir: string): { lines: number; files: number } {
+export function projectStats(workdir: string): {
+  lines: number
+  files: number
+} {
   const now = Date.now()
   if (statsCache && statsCache.key === workdir && now - statsCache.at < SCAN_CACHE_TTL_MS) {
     return statsCache.value

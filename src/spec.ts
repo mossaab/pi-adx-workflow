@@ -67,7 +67,11 @@ export function uniqueSpecPath(absPath: string): string {
 }
 
 /** Write the spec file (creating parent directories; unique suffix when the target exists); returns the absolute path actually written. */
-export async function writeSpecFile(cwd: string, absPath: string, content: string): Promise<string> {
+export async function writeSpecFile(
+  cwd: string,
+  absPath: string,
+  content: string,
+): Promise<string> {
   const path = uniqueSpecPath(absPath)
   await mkdir(dirname(path), { recursive: true })
   await writeFile(path, content, 'utf8')

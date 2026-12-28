@@ -27,7 +27,7 @@ export function createAskUserTool() {
       'Ask the user a question and pause until they answer. Use in plan mode when the goal is ' +
       'ambiguous, a prerequisite is missing, or a decision is needed before proposing criteria. ' +
       'type "choice": present 2-5 concrete options; "confirm": yes/no; "text": free-form answer. ' +
-      'The turn resumes with the user\'s answer as the result; a dismissed prompt counts as a skip.',
+      "The turn resumes with the user's answer as the result; a dismissed prompt counts as a skip.",
     promptSnippet:
       'Ask the user a focused question (choice / confirm / text) and pause for the answer — use in plan mode before proposing criteria',
     parameters: Type.Object({
@@ -43,7 +43,11 @@ export function createAskUserTool() {
     }),
     async execute(
       _toolCallId: string,
-      args: { question: string; type: 'text' | 'confirm' | 'choice'; options?: string[] },
+      args: {
+        question: string
+        type: 'text' | 'confirm' | 'choice'
+        options?: string[]
+      },
       _signal: AbortSignal | undefined,
       _onUpdate: unknown,
       ctx: ExtensionToolContext,
@@ -75,16 +79,15 @@ export function createAskUserTool() {
           )
         }
         const picked = await ui.select(q, options)
-        return text(
-          picked !== undefined
-            ? `User chose: ${picked}`
-            : SKIP_NOTE,
-        )
+        return text(picked !== undefined ? `User chose: ${picked}` : SKIP_NOTE)
       }
 
       if (args.type === 'confirm') {
         if (noUi()) {
-          return text(`Question for the user (no interactive UI): ${q}\nPlease answer yes/no in chat.`, true)
+          return text(
+            `Question for the user (no interactive UI): ${q}\nPlease answer yes/no in chat.`,
+            true,
+          )
         }
         const yes = await ui.confirm(q, '')
         return text(yes ? 'User answered: yes' : 'User answered: no')

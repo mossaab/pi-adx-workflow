@@ -326,7 +326,10 @@ async function withFileLock(lockPath: string, fn: () => Promise<void>): Promise<
   const deadline = Date.now() + LOCK_TIMEOUT_MS
   for (;;) {
     try {
-      const fh = await open(lockPath, fsConstants.O_CREAT | fsConstants.O_EXCL | fsConstants.O_WRONLY)
+      const fh = await open(
+        lockPath,
+        fsConstants.O_CREAT | fsConstants.O_EXCL | fsConstants.O_WRONLY,
+      )
       await fh.writeFile(String(process.pid))
       try {
         await fn()

@@ -46,7 +46,10 @@ function readConfigFile(path: string): AdxConfig {
 }
 
 /** Raw per-scope config layers (project overrides user per key). */
-export function loadConfigLayers(cwd: string): { user: AdxConfig; project: AdxConfig } {
+export function loadConfigLayers(cwd: string): {
+  user: AdxConfig
+  project: AdxConfig
+} {
   return {
     user: readConfigFile(userConfigPath()),
     project: readConfigFile(projectConfigPath(cwd)),
@@ -186,7 +189,10 @@ export function validateConfigJson(
   try {
     parsed = JSON.parse(raw)
   } catch (err) {
-    return { ok: false, error: `invalid JSON (${err instanceof Error ? err.message : String(err)})` }
+    return {
+      ok: false,
+      error: `invalid JSON (${err instanceof Error ? err.message : String(err)})`,
+    }
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return { ok: false, error: 'expected a JSON object of config keys' }
@@ -196,11 +202,17 @@ export function validateConfigJson(
   for (const [key, value] of Object.entries(data)) {
     if (key === 'models') {
       if (!value || typeof value !== 'object' || Array.isArray(value)) {
-        return { ok: false, error: '"models" must be an object of role → "provider/model-id"' }
+        return {
+          ok: false,
+          error: '"models" must be an object of role → "provider/model-id"',
+        }
       }
       for (const [role, ref] of Object.entries(value as Record<string, unknown>)) {
         if (typeof ref !== 'string' || !ref) {
-          return { ok: false, error: `"models.${role}" must be a non-empty "provider/model-id" string` }
+          return {
+            ok: false,
+            error: `"models.${role}" must be a non-empty "provider/model-id" string`,
+          }
         }
         if (!(MODEL_ROLES as readonly string[]).includes(role)) unknownKeys.push(`models.${role}`)
       }
@@ -212,10 +224,16 @@ export function validateConfigJson(
     }
     if (key === 'defaultBuildWorkflow') {
       if (value !== 'build' && value !== 'build-verify') {
-        return { ok: false, error: `"defaultBuildWorkflow" must be "build" or "build-verify" (got ${JSON.stringify(value)})` }
+        return {
+          ok: false,
+          error: `"defaultBuildWorkflow" must be "build" or "build-verify" (got ${JSON.stringify(value)})`,
+        }
       }
     } else if (typeof value !== 'boolean') {
-      return { ok: false, error: `"${key}" must be true or false (got ${JSON.stringify(value)})` }
+      return {
+        ok: false,
+        error: `"${key}" must be true or false (got ${JSON.stringify(value)})`,
+      }
     }
   }
   return { ok: true, data: data as AdxConfig, unknownKeys }

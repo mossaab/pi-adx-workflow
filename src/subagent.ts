@@ -225,7 +225,11 @@ export function spawnFlowAgent(
         detached: true,
       })
     } catch (e) {
-      resolve({ ok: false, runId, error: `subagent "${agent}" spawn failed: ${(e as Error).message}` })
+      resolve({
+        ok: false,
+        runId,
+        error: `subagent "${agent}" spawn failed: ${(e as Error).message}`,
+      })
       return
     }
 
@@ -269,7 +273,11 @@ export function spawnFlowAgent(
     }, timeoutMs)
 
     child.on('error', (e) => {
-      finish({ ok: false, runId, error: `subagent "${agent}" failed to start: ${e.message}` })
+      finish({
+        ok: false,
+        runId,
+        error: `subagent "${agent}" failed to start: ${e.message}`,
+      })
     })
     child.on('close', (code) => {
       // --mode json emits a JSONL stream. Success = exit 0 AND the final
@@ -289,7 +297,8 @@ export function spawnFlowAgent(
           ? ((lastTurn['message'] as Record<string, unknown>)['stopReason'] as string) === 'error'
           : false
       const errorMessage = lastTurn
-        ? ((lastTurn['message'] as Record<string, unknown>)['errorMessage'] as string | undefined) ?? ''
+        ? (((lastTurn['message'] as Record<string, unknown>)['errorMessage'] as
+            string | undefined) ?? '')
         : ''
       if (code === 0 && !providerError) {
         let output = ''
@@ -298,7 +307,9 @@ export function spawnFlowAgent(
           const content = msg['content']
           if (Array.isArray(content)) {
             output = content
-              .map((c) => (c && typeof c === 'object' && typeof c['text'] === 'string' ? c['text'] : ''))
+              .map((c) =>
+                c && typeof c === 'object' && typeof c['text'] === 'string' ? c['text'] : '',
+              )
               .join('\n')
           }
         }
@@ -326,5 +337,8 @@ export function resumeFlowAgent(
   message: string,
   opts: Omit<SpawnOptions, 'resume'>,
 ): Promise<SpawnResult> {
-  return spawnFlowAgent(agent, '', { ...opts, resume: { sessionId: runId, message } })
+  return spawnFlowAgent(agent, '', {
+    ...opts,
+    resume: { sessionId: runId, message },
+  })
 }

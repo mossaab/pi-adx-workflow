@@ -4,6 +4,22 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Prettier** as a dev-only formatting dependency (`.prettierrc.json`:
+  `printWidth: 100`, no semicolons, single quotes) with `npm run format` /
+  `npm run format:check`. The repo is formatted; `format:check` runs in CI
+  after `typecheck`, so drift fails the build instead of being caught in
+  review. No runtime impact — the extension stays zero-dependency (prettier
+  is a devDependency and is not in `files`).
+
+### Changed
+
+- Pure formatting pass across `src/`, `scripts/`, `workflows/` and the docs
+  (no behavior change; the smoke/e2e/gates/lock suites pass unchanged).
+
 ## [1.4.0] - 2026-12-18
 
 Per-role model selection and a native config editor: `/adx-config` opens
@@ -52,7 +68,7 @@ state.
 - **`all_of` transition condition** — a recursive AND over nested conditions
   (`{ "type": "all_of", "conditions": [...] }`), usable in any workflow.
 - `getModifiedFiles` now includes **new untracked files** (`git ls-files
-  --others --exclude-standard`) — the verifier and code reviewer previously
+--others --exclude-standard`) — the verifier and code reviewer previously
   never saw files a build had just created — and handles repos without a
   first commit.
 - `npm run test:gates` — transition-condition engine + workflow gate-order

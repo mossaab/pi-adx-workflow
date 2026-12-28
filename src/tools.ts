@@ -20,7 +20,13 @@ import {
   mutateState,
   normalizeId,
 } from './store.js'
-import { composeSpecMarkdown, defaultSpecPath, resolveSpecPath, specPathError, writeSpecFile } from './spec.js'
+import {
+  composeSpecMarkdown,
+  defaultSpecPath,
+  resolveSpecPath,
+  specPathError,
+  writeSpecFile,
+} from './spec.js'
 import type { FlowState, MetaEntry } from './store.js'
 /** Cap for the display-only "progress" feed (widget shows only the latest). */
 const PROGRESS_CAP = 20
@@ -142,8 +148,7 @@ export function createFlowMetaTool(onChange?: () => void) {
         case 'get': {
           if (!args.key) return fail('Missing required field: key')
           const keyEntries = entries[args.key]
-          if (!keyEntries || keyEntries.length === 0)
-            return ok(`No entries for key "${args.key}".`)
+          if (!keyEntries || keyEntries.length === 0) return ok(`No entries for key "${args.key}".`)
           return ok(JSON.stringify(keyEntries, null, 2))
         }
 
@@ -165,9 +170,7 @@ export function createFlowMetaTool(onChange?: () => void) {
             total = state.metadata[args.key!]!.length
           })
           onChange?.()
-          return ok(
-            `Added item "${entry!.id}" to "${args.key}". Total: ${total} items.`,
-          )
+          return ok(`Added item "${entry!.id}" to "${args.key}". Total: ${total} items.`)
         }
 
         case 'add_batch': {
@@ -211,7 +214,9 @@ export function createFlowMetaTool(onChange?: () => void) {
         case 'update_batch': {
           if (!args.key) return fail('Missing required field: key')
           if (!args.items || args.items.length === 0)
-            return fail('Missing required field: items (non-empty array of {id, description?, status?})')
+            return fail(
+              'Missing required field: items (non-empty array of {id, description?, status?})',
+            )
           const updatedIds: string[] = []
           const missing: string[] = []
           await mutateState(ctx.cwd, sessionId, (state) => {
@@ -319,11 +324,17 @@ export function createFlowPlanDoneTool(deps: FlowPlanDoneDeps) {
       if (deps.autoMode()) {
         // Unattended pipeline: straight into build-verify, no dialogs.
         await deps.exitPlanMode()
-        deps.notify('adx: auto mode — planning complete, launching build-verify (no review)', 'info')
+        deps.notify(
+          'adx: auto mode — planning complete, launching build-verify (no review)',
+          'info',
+        )
         await deps.launch('build-verify', 'auto=true skip_review=true')
         return {
           content: [
-            { type: 'text' as const, text: 'Planning complete. Auto pipeline: build-verify launched.' },
+            {
+              type: 'text' as const,
+              text: 'Planning complete. Auto pipeline: build-verify launched.',
+            },
           ],
           details: {},
         }
@@ -352,7 +363,10 @@ export function createFlowPlanDoneTool(deps: FlowPlanDoneDeps) {
       }
       // Picker cancelled (user dismissed a prompt): stay in plan mode.
       const cancelled = () => {
-        deps.notify('adx: planning complete — run /adx-run build-verify (or /adx-run for the simple build) to start', 'info')
+        deps.notify(
+          'adx: planning complete — run /adx-run build-verify (or /adx-run for the simple build) to start',
+          'info',
+        )
         return {
           content: [
             {
@@ -388,7 +402,9 @@ export function createFlowPlanDoneTool(deps: FlowPlanDoneDeps) {
           terminate: true,
         }
       }
-      let workflow: 'build' | 'build-verify' = mode.startsWith('Build + verify') ? 'build-verify' : 'build'
+      let workflow: 'build' | 'build-verify' = mode.startsWith('Build + verify')
+        ? 'build-verify'
+        : 'build'
       let args = workflow === 'build-verify' ? deps.withConfigDefaults('') : ''
       if (mode === 'Choose workspace') {
         const loc = await ctx.ui.select('adx: where to work?', [
@@ -410,7 +426,10 @@ export function createFlowPlanDoneTool(deps: FlowPlanDoneDeps) {
       await deps.launch(workflow, args)
       return {
         content: [
-          { type: 'text' as const, text: `Planning complete. ${workflow} workflow launched.` },
+          {
+            type: 'text' as const,
+            text: `Planning complete. ${workflow} workflow launched.`,
+          },
         ],
         details: {},
       }
@@ -425,7 +444,7 @@ export function createFlowStepDoneTool(onStepDone: (info: StepDoneInfo) => Promi
     description:
       'Signal that the current workflow step is complete. The workflow executor evaluates ' +
       'transitions and injects the next step (or a nudge to keep working). ' +
-      'Call it only when the step prompt\'s goal is fully reached.',
+      "Call it only when the step prompt's goal is fully reached.",
     promptSnippet: 'Mark the current workflow step as done so the workflow can advance',
     promptGuidelines: [
       'Call flow_step_done when the current workflow step prompt is fully satisfied; do not call it mid-step.',
@@ -492,18 +511,21 @@ export function createSpecWriteTool(deps: SpecWriteDeps) {
     // so it never leaks into plan/build modes.
     defaultActive: false,
     description:
-      'Write the brainstorming/research spec document (markdown) to a file — the single write channel in spec mode while the workspace stays read-only. '
-      + 'Target: args.path (a .md path inside the project), else the path pinned via /adx-spec, else .pi/specs/<slug>.md. '
-      + 'Call it EXACTLY ONCE, at the end of spec mode, with the complete spec markdown. No build is launched afterwards.',
+      'Write the brainstorming/research spec document (markdown) to a file — the single write channel in spec mode while the workspace stays read-only. ' +
+      'Target: args.path (a .md path inside the project), else the path pinned via /adx-spec, else .pi/specs/<slug>.md. ' +
+      'Call it EXACTLY ONCE, at the end of spec mode, with the complete spec markdown. No build is launched afterwards.',
     promptSnippet: 'Write the final spec markdown document (spec mode only; call once, at the end)',
     promptGuidelines: [
       'Call spec_write exactly once, at the end of spec mode, with the full spec markdown (context & goal, research notes, decisions & assumptions, acceptance-criteria checklist).',
     ],
     parameters: Type.Object({
-      content: Type.String({ description: 'The complete spec markdown document' }),
+      content: Type.String({
+        description: 'The complete spec markdown document',
+      }),
       path: Type.Optional(
         Type.String({
-          description: 'Target .md path inside the project (default: the /adx-spec pinned path, else .pi/specs/<slug>.md)',
+          description:
+            'Target .md path inside the project (default: the /adx-spec pinned path, else .pi/specs/<slug>.md)',
         }),
       ),
     }),
@@ -518,7 +540,10 @@ export function createSpecWriteTool(deps: SpecWriteDeps) {
       if (!cwd) {
         return {
           content: [
-            { type: 'text' as const, text: 'spec_write: no active session (cwd unknown) — re-run /adx-spec first.' },
+            {
+              type: 'text' as const,
+              text: 'spec_write: no active session (cwd unknown) — re-run /adx-spec first.',
+            },
           ],
           details: {},
         }
@@ -527,7 +552,10 @@ export function createSpecWriteTool(deps: SpecWriteDeps) {
       if (!content.trim()) {
         return {
           content: [
-            { type: 'text' as const, text: 'spec_write: content is empty — pass the complete spec markdown.' },
+            {
+              type: 'text' as const,
+              text: 'spec_write: content is empty — pass the complete spec markdown.',
+            },
           ],
           details: {},
         }

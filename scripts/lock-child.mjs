@@ -24,7 +24,11 @@ await Promise.all(
   Array.from({ length: adds }, (_, i) =>
     mutateState(cwd, sessionId, (state) => {
       const list = state.metadata['criteria'] ?? []
-      list.push({ id: String(list.length + 1), description: `child-${process.pid}-${i}`, status: 'pending' })
+      list.push({
+        id: String(list.length + 1),
+        description: `child-${process.pid}-${i}`,
+        status: 'pending',
+      })
       state.metadata['criteria'] = list
     }),
   ),

@@ -107,10 +107,7 @@
             "type": "metadata_all_in",
             "key": "criteria",
             "field": "status",
-            "values": [
-              "completed",
-              "passed"
-            ]
+            "values": ["completed", "passed"]
           },
           "goto": "commit_changes"
         },
